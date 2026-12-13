@@ -36,4 +36,18 @@ Require `Idempotency-Key` on creates, message submission, approvals and other re
 | `GET /sandbox/status`, `GET /sandbox/collections`, `GET /sandbox/agents`, `POST /sandbox/reproductions` | Synthetic sandbox status, fixture-backed results and a typed reproduction request | Signed-in users with sandbox access. Reset is a local seed command outside the public API. |
 | `GET /health/live`, `GET /health/ready` | Minimal service state. Provider availability recorded separately from database readiness. | Health checks expose minimal public metadata. |
 
+## Implemented Phase 6 reads
+
+Paths below are relative to `/api/v1`. The existing design table above includes planned routes.
+
+| Route | Response and scope |
+| --- | --- |
+| `GET /workspace/overview` | Counts, recent requests and recent workflow activity for requests the member owns or is assigned. Unread follow-ups are recipient-scoped. Review counts depend on the caller’s grants. |
+| `GET /requests/:id/tool-history?cursor=` | Recorded tool intent, result, test and review events. Uses the same visibility rule as request detail. |
+| `GET /product/requests?review=pending` | Product-reviewer queue for PRD approvals and open requirement conflicts in the caller’s organisation. |
+| `GET /tickets?status=&cursor=` | Approved-version tickets using product-document visibility. Each result identifies its originating version and indicates whether it is historical. |
+| `GET /audit?group=&cursor=` | Administrator-only workflow events for the caller’s organisation. Supported groups are `workflow`, `tools`, `product` `failures` and `model`. |
+
+Tickets and event history return 30 records per page with `meta.nextCursor`. Cursors are scoped to the same access rules and filters as the page. Audit and tool history project recorded event metadata and approved scalar detail fields, including recorded durations and model token counts when available. Investigation evidence and exact-version approvals use their existing scoped APIs.
+
 Implement domain routes incrementally with shared schemas. Generate or maintain an OpenAPI description from implemented contracts before submission. Registered tool calls from public routes, such as sandbox reproduction, pass through the same central permission and validation gateway as workflow and background calls. Clients have no raw tool execution endpoint.

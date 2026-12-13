@@ -1,6 +1,6 @@
 # Decision log
 
-D02 records the user's mandatory architecture. D11–D20 record implementation choices across Phases 1–4.
+D02 records the user's mandatory architecture. D11–D24 record implementation choices across Phases 1–6.
 
 | ID | Decision and context | Alternatives considered | Selected approach and trade-off |
 | --- | --- | --- | --- |
@@ -26,3 +26,5 @@ D02 records the user's mandatory architecture. D11–D20 record implementation c
 | D20 | Tie engineering tickets to the approved product scope | Let the model create tickets before review; delegate creation to a separate background task | **Implemented in Phase 4.** Map validated requirements and acceptance criteria to local tickets in the approval transaction. The request revision check and unique keys protect against stale or duplicate generation. |
 | D21 | Keep knowledge sources stable across replacements and provider outages | External vector service; mutate the current document text; manufacture local vectors | **Implemented in Phase 5.** Append versions, publish indexed chunks through a PostgreSQL job and rank stored vectors with pgvector when a compatible embedding provider is configured. Explicitly label lexical fallback. |
 | D22 | Recover reminders and preserve verified resolution history | In-process timers; close from status alone | **Implemented in Phase 5.** Lease durable tasks and record notification delivery atomically. Confirm resolution against recomputed, version-bound evidence. Reopen in a new revision while retaining the historical confirmation. |
+| D23 | Make complex request records navigable on mobile and desktop | Single scrolling request view; split independent records across applications | **Implemented in Phase 6.** Keep conversation, investigation, tools and workflow as linkable views of the same request. Use shared state and status components. Production data comes from scoped REST endpoints with shared schemas. |
+| D24 | Expose operational history with existing tenant boundaries | Show raw payloads; build a separate event store | **Implemented in Phase 6.** Project recorded workflow events into cursor-paged tool history and an admin audit view. Reuse request and product access predicates. Allowlist event details to keep evidence and raw tool payloads in the request views that already control access to them. |

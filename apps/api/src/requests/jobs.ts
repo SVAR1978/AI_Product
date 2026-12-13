@@ -317,7 +317,9 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
           } });
         });
         if (!intent) return { status: 'denied', code: 'STALE_LEASE' };
-        return gateway(scope, request.status, name, input);
+        const started = performance.now();
+        const result = await gateway(scope, request.status, name, input);
+        return { ...result, durationMs: Math.round(performance.now() - started) };
       },
     });
     await persist(lease, outcome);

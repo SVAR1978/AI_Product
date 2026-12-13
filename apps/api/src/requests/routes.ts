@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { sendError } from '../http.js';
 import { hasPermission, principal, requirePermission } from '../rbac.js';
 import { workflowRateLimiter } from '../redis.js';
+import { ownedOrAssigned, requestVisibility } from '../workspace/scopes.js';
 import { knowledgeForRevision } from '../knowledge/store.js';
 
 const uuid = z.uuid().transform(value => value.toLowerCase());
@@ -38,8 +39,7 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
   router.get('/requests', ...read, async (req, res) => {
     const query = z.strictObject({ cursor: uuid.optional() }).safeParse(req.query);
     if (!query.success) return sendError(res, 400, 'INVALID_CURSOR', 'Use the cursor returned by the previous page.');
-    const { ownerId, organisationId } = scope(res);
-    const owned = { organisationId, OR: [{ ownerId }, { assigneeId: ownerId }] };
+    const owned = ownedOrAssigned(principal(res)!);
     const previous = query.data.cursor ? await db.workRequest.findFirst({
       where: { ...owned, id: query.data.cursor }, select: { updatedAt: true, id: true },
     }) : null;
@@ -92,11 +92,7 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
     if (!id.success) return sendError(res, 404, 'NOT_FOUND', 'This request is unavailable.');
     const actor = principal(res)!;
     const request = await db.workRequest.findFirst({
-      where: { id: id.data, organisationId: actor.organisation.id, OR: [
-        { ownerId: actor.id },
-        { assigneeId: actor.id },
-        ...(hasPermission(actor.role, 'patches:review') ? [{ patches: { some: {} } }] : []),
-      ] },
+      where: { id: id.data, ...requestVisibility(actor) },
       select: {
         id: true, ownerId: true, title: true, status: true, revision: true, updatedAt: true,
         product: { select: { id: true } },

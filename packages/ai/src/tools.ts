@@ -21,9 +21,10 @@ export const relatedRequestsTool = {
 
 type Scope = { requestId: string; organisationId: string; ownerId: string };
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
-export type ToolResult =
+export type ToolResult = { durationMs?: number } & (
   | { status: 'ok'; output: Json }
-  | { status: 'denied' | 'failed'; code: string };
+  | { status: 'denied' | 'failed'; code: string }
+);
 
 export interface CollectionServices {
   reproduce(date: string, signal: AbortSignal): Promise<unknown>;

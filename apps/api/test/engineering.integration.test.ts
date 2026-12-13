@@ -165,6 +165,11 @@ it('investigates through the real sandbox, enforces exact approval and verifies 
   expect(verified.engineering.some(item => item.kind === 'REVIEW')).toBe(true);
   const live = await (await fetch(`${address}/api/v1/collections?date=2026-03-31`)).json();
   expect(live.data.paidMinor).toBe(3800);
+  const history = await request(platform).get(`/api/v1/requests/${id}/tool-history`).set('Cookie', engineerCookie).expect(200);
+  expect(history.body.data).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: 'TOOL', details: { name: 'reproduce_collection', status: 'ok', durationMs: expect.any(Number) } }),
+    expect.objectContaining({ kind: 'TEST', details: { integrity: true, passed: true, exitCode: 0, durationMs: expect.any(Number) } }),
+  ]));
   console.info('Verified collection run', JSON.stringify({ before: result.baseline[0]?.actual, candidate: result.tests[0]?.actual,
     assertionsPassed: result.tests.filter(test => test.passed).length, exit: result.exitCode, finalStatus: verified.status }));
 }, 45_000);

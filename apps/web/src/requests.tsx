@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { workDetailSchema, workListItemSchema, type Identity, type WorkStatus } from '@agent/contracts';
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { request } from './api.js';
 import { Investigation } from './engineering.js';
 import { Lifecycle } from './lifecycle.js';
+import { ToolHistory } from './workspace.js';
+import { Badge, Empty, Failure, Heading, Loading, dateLabel } from './ui.js';
 
 const statuses: Record<WorkStatus, string> = {
   GATHERING_CONTEXT: 'Gathering context',
@@ -59,6 +61,8 @@ export function Requests({ identity }: { identity: Identity }) {
   const [content, setContent] = useState('');
   const keyFor = useSubmissionKey();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const composing = params.has('compose');
   const query = useQuery({
     queryKey: ['requests', identity.id, 'list', cursor],
     queryFn: () => request('/requests' + (cursor ? `?cursor=${cursor}` : ''), listResponse),
@@ -74,19 +78,21 @@ export function Requests({ identity }: { identity: Identity }) {
 
   return (
     <section className="intake">
-      <h1>Requests</h1>
-      <form className="intake-card" onSubmit={event => { event.preventDefault(); submit.mutate(); }}>
+      <Heading title="Requests" description="Open a conversation about an issue or product change."
+        action={<button className={composing ? undefined : 'primary'} aria-expanded={composing}
+          onClick={() => setParams(composing ? {} : { compose: '1' })}>{composing ? 'Close composer' : 'New request'}</button>} />
+      {composing && <form className="intake-card" onSubmit={event => { event.preventDefault(); submit.mutate(); }}>
         <label htmlFor="request-content">Describe the issue or change you need</label>
-        <textarea id="request-content" value={content} onChange={event => setContent(event.target.value)} maxLength={3000} required />
+        <textarea id="request-content" value={content} onChange={event => setContent(event.target.value)} maxLength={3000} required autoFocus />
         {submit.error && <p className="error" role="alert">{submit.error.message}</p>}
         <button type="submit" disabled={submit.isPending || !content.trim()}>{submit.isPending ? 'Submitting…' : 'Submit request'}</button>
-      </form>
+      </form>}
       <h2>Your requests</h2>
-      {query.isPending && <p role="status">Loading requests…</p>}
-      {query.isError && <div><p role="alert">{query.error.message}</p><button onClick={() => void query.refetch()}>Retry</button></div>}
-      {query.data?.data.length === 0 && <p className="muted">No requests yet.</p>}
+      {query.isPending && <Loading name="requests" />}
+      {query.isError && <Failure error={query.error} retry={() => void query.refetch()} />}
+      {query.data?.data.length === 0 && <Empty title="No requests yet" text="Submit an issue or a change request to start a conversation." />}
       {query.data && query.data.data.length > 0 && <ul className="request-list">
-        {query.data.data.map(row => <li key={row.id}><Link to={`/requests/${row.id}`}>{row.title}</Link><span>{statuses[row.status]}</span></li>)}
+        {query.data.data.map(row => <li key={row.id}><Link to={`/requests/${row.id}`}>{row.title}</Link><Badge value={row.status} /></li>)}
       </ul>}
       <div className="paging">
         {cursor && <button onClick={() => setCursor(null)}>First page</button>}
@@ -102,6 +108,12 @@ export function RequestDetail({ identity }: { identity: Identity }) {
 }
 
 function RequestConversation({ id, identity }: { id: string; identity: Identity }) {
+  const [params] = useSearchParams();
+  const tabs = [
+    { key: 'conversation', title: 'Conversation' }, { key: 'investigation', title: 'Investigation' },
+    { key: 'tools', title: 'Tool history' }, { key: 'workflow', title: 'Workflow' },
+  ];
+  const tab = tabs.find(item => item.key === params.get('tab'))?.key ?? 'conversation';
   const [content, setContent] = useState('');
   const [newConversation, setNewConversation] = useState(false);
   const keyFor = useSubmissionKey();
@@ -126,8 +138,8 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
     onError: () => { void cache.invalidateQueries({ queryKey: key }); },
   });
 
-  if (query.isPending) return <p role="status">Loading request…</p>;
-  if (query.isError) return <div><p role="alert">{query.error.message}</p><button onClick={() => void query.refetch()}>Retry</button></div>;
+  if (query.isPending) return <Loading name="request" />;
+  if (query.isError) return <Failure error={query.error} retry={() => void query.refetch()} />;
   const data = query.data.data;
   const conversation = data.messages.at(-1)?.conversationId ?? data.conversations[0]?.id;
   const conversationNumbers = new Map(data.conversations.map((item, index) => [item.id, index + 1]));
@@ -140,22 +152,26 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
   return (
     <section className="intake">
       <Link to="/requests">All requests</Link>
-      <h1>{data.title}</h1>
-      {data.hasProduct && <Link to={`/product/requests/${id}`}>Open product requirements</Link>}
-      <p className="muted" role="status">{statuses[data.status]}</p>
+      <Heading title={data.title} description={`Revision ${data.revision} · ${statuses[data.status]}`}
+        action={data.hasProduct && <Link className="button" to={`/product/requests/${id}`}>Open product requirements</Link>} />
+      <nav aria-label="Request views" className="section-tabs">{tabs.map(item => <Link key={item.key}
+        aria-current={tab === item.key ? 'page' : undefined} to={item.key === 'conversation' ? `/requests/${id}` : `?tab=${item.key}`}>
+        {item.title}</Link>)}</nav>
       {data.lastFailure && <p className="error" role="alert">
         {data.lastFailure === 'MODEL_NOT_CONFIGURED' ? 'The worker needs a configured model provider. You can add information after setup.' :
           data.lastFailure === 'MODEL_AUTH_FAILED' ? 'OpenAI rejected the worker credential. Update OPENAI_API_KEY and restart the worker before retrying.' :
             data.failureReason ?? `Processing paused with code ${data.lastFailure}.`}
       </p>}
+      {tab === 'conversation' && <>
       <div className="request-columns">
         <div>
           <h2>Conversation</h2>
           <ol className="request-list messages">
             {data.messages.map(message => <li key={message.id} id={`message-${message.id}`}>
-              <strong>{message.speaker === 'HUMAN' ? 'You' : 'Assistant'}
+              <strong>{message.speaker === 'HUMAN' ? (data.isOwner ? 'You' : 'Requester') : 'Assistant'}
                 {data.conversations.length > 1 && ` · Conversation ${conversationNumbers.get(message.conversationId)}`}
               </strong>
+              <time className="message-time" dateTime={message.createdAt}>{dateLabel(message.createdAt)}</time>
               <p>{message.content}</p>
             </li>)}
           </ol>
@@ -195,8 +211,10 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
         {data.knowledge.map(hit => <li key={hit.chunkId}><Link to={`/knowledge?source=${hit.versionId}`}>{hit.title} · Version {hit.version}</Link>
           <p>{hit.excerpt}</p></li>)}
       </ul></section>}
-      <Investigation data={data} identity={identity} />
-      <Lifecycle id={id} identity={identity} />
+      </>}
+      {tab === 'investigation' && <Investigation data={data} identity={identity} />}
+      {tab === 'tools' && <ToolHistory id={id} identity={identity} />}
+      {tab === 'workflow' && <Lifecycle id={id} identity={identity} />}
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router';
 import { z } from 'zod';
 import { request } from './api.js';
 import { jsonPost } from './knowledge.js';
+import { Badge, Empty, Failure, Heading, Loading, humanize } from './ui.js';
 
 const collection = z.object({ data: z.array(z.object({ id: z.uuid(), title: z.string(), status: z.string() })) });
 const view = z.object({ data: productView });
@@ -12,21 +13,23 @@ const mutationResponse = z.object({ data: z.unknown() });
 const display = (key: string) => key.toLowerCase().replaceAll('_', ' ');
 const productQuery = (id: string) => ['product', id];
 
-function QueryProblem({ error, retry }: { error: Error; retry: () => void }) {
-  return <p role="alert">{error.message} <button onClick={retry}>Retry</button></p>;
-}
-
-export function ProductQueue({ identity }: { identity: Identity }) {
+export function ProductQueue({ identity, reviewOnly = false }: { identity: Identity; reviewOnly?: boolean }) {
   const query = useQuery({
-    queryKey: [...productQuery(identity.id), 'list'], queryFn: () => request('/product/requests', collection), refetchInterval: 3500,
+    queryKey: [...productQuery(identity.id), 'list', reviewOnly],
+    queryFn: () => request(reviewOnly ? '/product/requests?review=pending' : '/product/requests', collection), refetchInterval: 3500,
   });
-  return <section><h1>Product requests</h1>
-    {query.isPending && <p role="status">Loading product requests…</p>}
-    {query.isError && <QueryProblem error={query.error} retry={() => void query.refetch()} />}
-    {query.data?.data.length === 0 && <p>No product requests are available to you.</p>}
-    {query.data && query.data.data.length > 0 && <ul className="request-list">
-      {query.data.data.map(item => <li key={item.id}><Link to={`/product/requests/${item.id}`}>{item.title}</Link><span>{display(item.status)}</span></li>)}
-    </ul>}
+  const rows = query.data?.data ?? [];
+  return <section className={reviewOnly ? 'view-section' : undefined}>
+    {reviewOnly ? <h2>Product reviews</h2> : <Heading title="Product requirements" description="Review stakeholder input, requirement conflicts, and PRD versions." />}
+    {query.isPending && <Loading name="product requests" />}
+    {query.isError && <Failure error={query.error} retry={() => void query.refetch()} />}
+    {query.isSuccess && rows.length === 0 && <Empty title={reviewOnly ? 'No pending product reviews' : 'No product requests'}
+      text={reviewOnly ? 'PRDs awaiting approval and unresolved requirement conflicts appear here.' :
+        'Requests classified as product work will appear here when you have access.'} />}
+    {rows.length > 0 && <ul className="request-list">{rows.map(item => <li key={item.id}>
+      <Link to={`/product/requests/${item.id}${reviewOnly ? item.status === 'CONFLICT_DETECTED' ? '#requirement-conflicts' : '#prd-versions' : ''}`}>
+        {item.title}</Link><Badge value={item.status} />
+    </li>)}</ul>}
   </section>;
 }
 
@@ -66,15 +69,17 @@ function TicketProgress({ ticket, data, identity }: {
     mutationFn: (body: object) => request(`/workflow/requests/${data.requestId}/tickets/${ticket.id}`, mutationResponse, jsonPost(body)),
     onSettled: () => {
       void cache.invalidateQueries({ queryKey: productQuery(identity.id) });
+      void cache.invalidateQueries({ queryKey: ['tickets', identity.id] });
       void cache.invalidateQueries({ queryKey: ['workflow', identity.id, data.requestId] });
     },
   });
   return <form className="product-form" onSubmit={event => {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    update.mutate({ revision: ticket.revision, status, blocker: fields.get('blocker') || null, evidence: fields.get('evidence') || null });
+    update.mutate({ revision: ticket.revision, status: fields.get('status'), blocker: fields.get('blocker') || null,
+      evidence: fields.get('evidence') || null });
   }}>
-    <label>Ticket status<select value={status} onChange={event => setStatus(event.target.value as typeof status)}>
+    <label>Ticket status<select name="status" value={status} onChange={event => setStatus(event.target.value as typeof status)}>
       {(['TODO', 'IN_PROGRESS', 'BLOCKED', 'DONE'] as const).map(item => <option key={item} value={item}>{display(item)}</option>)}
     </select></label>
     {status === 'BLOCKED' && <label>Blocker<textarea name="blocker" minLength={5} maxLength={600} defaultValue={ticket.blocker ?? ''} required /></label>}
@@ -144,10 +149,10 @@ function Prd({ version, data, identity, pending, decide }: {
       <button value="reject" type="submit">Request changes</button>
     </ReviewReason>}
     {version.tickets.length > 0 && <section><h4>{current ? 'Engineering tickets' : 'Historical engineering tickets'}</h4>
-      <ol>{version.tickets.map(ticket => <li key={ticket.id}>
+      <ol>{version.tickets.map(ticket => <li key={ticket.id} id={`ticket-${ticket.id}`}>
         <strong>{ticket.title}</strong> · {display(ticket.priority)}
         <p>{ticket.description}</p><p>{ticket.userStory}</p>
-        <p>Status {display(ticket.status)}</p>
+        <p><Badge value={ticket.status} /></p>
         {ticket.blocker && <p>Blocker {ticket.blocker}</p>}
         {ticket.completionEvidence && <p>Completion evidence {ticket.completionEvidence}</p>}
         <ul>{ticket.acceptanceCriteria.map((item, index) => <li key={index}>{item}</li>)}</ul>
@@ -183,11 +188,12 @@ function ProductWorkspace({ id, identity }: { id: string; identity: Identity }) 
     },
     onSettled: () => {
       void cache.invalidateQueries({ queryKey: productQuery(identity.id) });
+      void cache.invalidateQueries({ queryKey: ['tickets', identity.id] });
       void cache.invalidateQueries({ queryKey: ['requests', identity.id] });
     },
   });
-  if (query.isPending) return <p role="status">Loading product request…</p>;
-  if (query.isError) return <QueryProblem error={query.error} retry={() => void query.refetch()} />;
+  if (query.isPending) return <Loading name="product request" />;
+  if (query.isError) return <Failure error={query.error} retry={() => void query.refetch()} />;
   const data = query.data.data;
   const claims = new Map(data.claims.map(claim => [claim.id, claim]));
   const latest = data.versions[0];
@@ -197,8 +203,7 @@ function ProductWorkspace({ id, identity }: { id: string; identity: Identity }) 
     <nav aria-label="Product request links"><Link to="/product/requests">Product requests</Link>
       {data.canReadConversation && <Link to={`/requests/${id}`}>{data.status === 'AWAITING_INFORMATION' ? 'Answer in conversation' : 'Conversation'}</Link>}
     </nav>
-    <h1>{data.title}</h1>
-    <p role="status">{display(data.status)} · Revision {data.revision}</p>
+    <Heading title={data.title} description={`Revision ${data.revision} · ${humanize(data.status)}`} />
     {latest && latest.revision !== data.revision && <p role="status">New input requires a fresh PRD and approval. Previously approved versions remain in history.</p>}
     {hasOpenConflict && <p role="alert">Resolve the stakeholder conflicts before approving a PRD or generating new tickets.</p>}
     {edit.error && <p className="error" role="alert">{edit.error.message}</p>}
@@ -226,8 +231,8 @@ function ProductWorkspace({ id, identity }: { id: string; identity: Identity }) 
     {data.claims.length === 0 ? <p className="muted">No separately submitted stakeholder statements.</p> : <ul className="request-list messages">
       {data.claims.map(claim => <li key={claim.id}><strong>{claim.authorName}</strong> · {display(claim.topic)}<p>{claim.statement}</p></li>)}
     </ul>}
-    <h2>Requirement conflicts</h2>
-    {!data.conflicts.length && <p className="muted">No conflicts recorded.</p>}
+    <h2 id="requirement-conflicts">Requirement conflicts</h2>
+    {!data.conflicts.length && <Empty title="No requirement conflicts" text="Competing stakeholder statements will be shown here for review." />}
     {data.conflicts.map(conflict => <article key={conflict.id} className="intake-card">
       <h3>{display(conflict.section)} · {conflict.resolution ? 'Resolved' : 'Open'}</h3>
       <p>{conflict.rationale}</p>
@@ -242,8 +247,8 @@ function ProductWorkspace({ id, identity }: { id: string; identity: Identity }) 
         <button value={conflict.rightId} type="submit">Keep {claims.get(conflict.rightId)?.authorName}’s statement</button>
       </ReviewReason>}
     </article>)}
-    <h2>PRD versions</h2>
-    {!data.versions.length && <p className="muted">No draft yet.</p>}
+    <h2 id="prd-versions">PRD version history</h2>
+    {!data.versions.length && <Empty title="No PRD draft yet" text="A version will appear when the orchestrator gathers enough information to draft the PRD." />}
     {data.versions.map(version => <Prd key={version.id} version={version} data={data} identity={identity} pending={edit.isPending} decide={(decision, reason) =>
       edit.mutate({ endpoint: `/versions/${version.id}/decision`, body: { decision, reason, revision: version.revision, digest: version.digest } })} />)}
   </section>;

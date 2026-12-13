@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { DecisionContext, ModelInput, ModelProvider } from '@agent/ai';
-import { productView, type PrdContent, type Role } from '@agent/contracts';
+import { productView, ticketsResponse, type PrdContent, type Role } from '@agent/contracts';
 import { createDatabase } from '@agent/database';
 import { hashPassword } from '@agent/database/passwords';
 import request from 'supertest';
@@ -175,6 +175,9 @@ describe('versioned product requirements in PostgreSQL', () => {
     expect(first.content.successMetrics[0]).toMatchObject({ baseline: { value: '20 minutes' }, target: null });
     expect(pending.evidence.some(message => message.content.includes('20 minutes'))).toBe(true);
     expect(first.tickets).toHaveLength(0);
+    const approvalQueue = await request(app).get('/api/v1/product/requests?review=pending').set('Cookie', cookies.reviewer!).expect(200);
+    expect(approvalQueue.body.data).toEqual([expect.objectContaining({ id, status: 'AWAITING_PRD_APPROVAL' })]);
+    await request(app).get('/api/v1/product/requests?review=pending').set('Cookie', cookies.owner!).expect(403);
     await approve(id, first, 'owner').expect(403);
     await approve(id, { ...first, digest: '0'.repeat(64) }).expect(409);
     const approvals = await Promise.all([approve(id, first).expect(200), approve(id, first).expect(200)]);
@@ -218,6 +221,11 @@ describe('versioned product requirements in PostgreSQL', () => {
     expect(final.versions[1]).toEqual(historical);
     expect(final.versions[0]?.tickets[0]?.description).toBe(replacement);
     expect(final.conflicts[0]?.resolution?.chosenClaimId).toBe(incoming.body.data.claimId);
+    const tickets = await request(app).get('/api/v1/tickets?status=TODO').set('Cookie', cookies.stakeholder!).expect(200);
+    expect(ticketsResponse.parse(tickets.body).data.map(ticket => [ticket.prdVersion, ticket.historical]).sort())
+      .toEqual([[1, true], [2, false]]);
+    expect((await request(app).get('/api/v1/tickets').set('Cookie', cookies.outsider!).expect(200)).body.data).toEqual([]);
+    expect((await request(app).get('/api/v1/tickets?status=DONE').set('Cookie', cookies.reviewer!).expect(200)).body.data).toEqual([]);
     console.info('Product audit run', JSON.stringify({
       status: final.status, versions: final.versions.map(item => ({
         version: item.version, approved: item.decision?.approved, tickets: item.tickets.length,

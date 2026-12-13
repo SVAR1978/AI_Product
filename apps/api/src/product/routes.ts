@@ -5,6 +5,7 @@ import { Router, type RequestHandler, type Response } from 'express';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { sendError } from '../http.js';
+import { productVisibility as scope } from '../workspace/scopes.js';
 import { hasPermission, principal, requirePermission } from '../rbac.js';
 import { workflowRateLimiter } from '../redis.js';
 import { claimSnapshots, productState, recordConflict, ticketRows } from './documents.js';
@@ -14,15 +15,6 @@ const uuid = z.uuid().transform(value => value.toLowerCase());
 const inviteInput = z.strictObject({ email: emailSchema });
 const normalize = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const topicConflict = 'Stakeholders recorded different statements for the same requirement topic. A product reviewer must select the intended requirement.';
-const scope = (actor: Identity): Prisma.ProductDocumentWhereInput => ({
-  request: {
-    organisationId: actor.organisation.id,
-    ...(hasPermission(actor.role, 'product:review') ? {} : {
-      OR: [{ ownerId: actor.id }, { assigneeId: actor.id }, { product: { participants: { some: { userId: actor.id } } } }],
-    }),
-  },
-});
-
 async function lockedDocument(tx: Prisma.TransactionClient, requestId: string, actor: Identity) {
   const [locked] = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM "WorkRequest" WHERE id = ${requestId}::uuid AND "organisationId" = ${actor.organisation.id}::uuid FOR UPDATE
@@ -85,9 +77,18 @@ export function productRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
     next();
   });
 
-  router.get('/product/requests', ...read, async (_req, res) => {
+  router.get('/product/requests', ...read, async (req, res) => {
+    const input = z.strictObject({ review: z.literal('pending').optional() }).safeParse(req.query);
+    if (!input.success) return sendError(res, 400, 'INVALID_FILTER', 'Choose a supported product review filter.');
+    const actor = principal(res)!;
+    if (input.data.review && !hasPermission(actor.role, 'product:review')) {
+      return sendError(res, 403, 'FORBIDDEN', 'Only product reviewers can use this queue.');
+    }
+    const where = scope(actor);
     const entries = await db.productDocument.findMany({
-      where: scope(principal(res)!), take: 75, orderBy: [{ request: { updatedAt: 'desc' } }, { id: 'desc' }],
+      where: { AND: [where, ...(input.data.review ? [{ request: { status: {
+        in: ['AWAITING_PRD_APPROVAL', 'CONFLICT_DETECTED'] as WorkStatus[],
+      } } }] : [])] }, take: 75, orderBy: [{ request: { updatedAt: 'desc' } }, { id: 'desc' }],
       select: { request: { select: { id: true, title: true, status: true, revision: true } } },
     });
     res.json({ data: entries.map(entry => entry.request) });

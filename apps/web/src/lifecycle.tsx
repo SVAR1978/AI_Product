@@ -1,3 +1,4 @@
+import { Failure, Loading } from './ui.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Identity } from '@agent/contracts';
 import type { FormEvent } from 'react';
@@ -34,8 +35,8 @@ export function Lifecycle({ id, identity }: { id: string; identity: Identity }) 
       void cache.invalidateQueries({ queryKey: ['product', identity.id] });
     },
   });
-  if (state.isPending) return <p role="status">Loading workflow…</p>;
-  if (state.error) return <p role="alert">{state.error.message}</p>;
+  if (state.isPending) return <Loading name="workflow" />;
+  if (state.error) return <Failure error={state.error} retry={() => void state.refetch()} />;
   const data = state.data.data;
   const confirmation = data.resolutions.find(item => item.revision === data.revision && !item.confirmedAt);
   function submit(path: string, handler: (fields: FormData) => object, idempotent = false) {

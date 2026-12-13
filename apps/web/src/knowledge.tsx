@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { request } from './api.js';
+import { Empty, Failure, Heading, Loading } from './ui.js';
 
 const versions = z.object({ data: z.array(z.object({
   id: z.uuid(), key: z.string(), versions: z.array(z.object({
@@ -38,8 +39,7 @@ function Upload({ onSubmit, pending }: {
     setFileError('');
     onSubmit(parsed.data);
   }
-  return <details className="intake-card"><summary>Ingest a document</summary>
-    <form className="product-form" onSubmit={submit}>
+  return <form className="product-form" onSubmit={submit}>
       <label>Document key<input name="key" pattern="[a-z0-9][a-z0-9_\-]+" required maxLength={80} /></label>
       <label>Title<input name="title" required maxLength={150} /></label>
       <label>Kind<select name="kind">{ingestKnowledge.shape.kind.options.map(kind => <option key={kind} value={kind}>{label(kind)}</option>)}</select></label>
@@ -57,8 +57,7 @@ function Upload({ onSubmit, pending }: {
       <label>Document text<textarea value={content} onChange={event => setContent(event.target.value)} minLength={20} maxLength={16_000} required /></label>
       {fileError && <p role="alert">{fileError}</p>}
       <button type="submit" disabled={pending}>Queue indexing</button>
-    </form>
-  </details>;
+  </form>;
 }
 
 export function Knowledge({ identity }: { identity: Identity }) {
@@ -93,8 +92,7 @@ export function Knowledge({ identity }: { identity: Identity }) {
     onSettled: () => void cache.invalidateQueries({ queryKey: key }),
   });
   return <section className="intake">
-    <h1>Knowledge</h1>
-    {identity.role === 'ADMIN' && <Upload pending={edit.isPending} onSubmit={body => edit.mutate({ path: '/knowledge/documents', body })} />}
+    <Heading title="Knowledge base" description="Search organisation knowledge and open its published source versions." />
     {edit.error && <p role="alert">{edit.error.message}</p>}
     <form className="intake-card product-form" onSubmit={event => { event.preventDefault(); setQuery({ query: text, kind }); }}>
       <label>Search knowledge<input value={text} onChange={event => setText(event.target.value)} required minLength={3} maxLength={400} /></label>
@@ -102,24 +100,28 @@ export function Knowledge({ identity }: { identity: Identity }) {
         <option value="">All kinds</option>{knowledgeKind.options.map(item => <option key={item} value={item}>{label(item)}</option>)}
       </select></label><button type="submit">Search</button>
     </form>
-    {result.isFetching && <p role="status">Searching…</p>}
-    {result.error && <p role="alert">{result.error.message}</p>}
-    {result.data?.data.length === 0 && <p>No matching sources.</p>}
+    {query && result.isPending && <Loading name="search results" />}
+    {result.error && <Failure error={result.error} retry={() => void result.refetch()} />}
+    {result.data?.data.length === 0 && <Empty title="No matching sources" text="Try a different term or search across all document kinds." />}
     {result.data?.data.map(hit => <article className="intake-card" key={hit.chunkId}>
       <Link to={`/knowledge?source=${hit.versionId}`}>{hit.title}</Link>
       <p>Version {hit.version} · {label(hit.kind)} · {hit.mode} search · Character {hit.offset}</p><p>{hit.excerpt}</p>
     </article>)}
+    {sourceId && document.isPending && <Loading name="source version" />}
     {document.data && <article className="intake-card">
       <button onClick={() => setParams({})}>Close source</button>
       <h2>{document.data.data.title}</h2><p>Version {document.data.data.version} · {document.data.data.current ? 'Current' : 'Historical'}</p>
-      {document.data.data.sourceUrl && <p>{document.data.data.sourceUrl}</p>}
+      {document.data.data.sourceUrl && <p><a href={document.data.data.sourceUrl} target="_blank" rel="noreferrer">Open original source</a></p>}
       <p className="knowledge-source">{document.data.data.content}</p>
     </article>}
-    {document.error && <p role="alert">{document.error.message}</p>}
+    {document.error && <Failure error={document.error} retry={() => void document.refetch()} />}
     <h2>Document versions</h2>
-    {catalog.isPending && <p role="status">Loading documents…</p>}
-    {catalog.error && <p role="alert">{catalog.error.message}</p>}
-    {catalog.data?.data.length === 0 && <p>No documents have been ingested.</p>}
+    {identity.role === 'ADMIN' && <details className="intake-card disclosure"><summary>Ingest or update a document</summary>
+      <Upload pending={edit.isPending} onSubmit={body => edit.mutate({ path: '/knowledge/documents', body })} />
+    </details>}
+    {catalog.isPending && <Loading name="documents" />}
+    {catalog.error && <Failure error={catalog.error} retry={() => void catalog.refetch()} />}
+    {catalog.data?.data.length === 0 && <Empty title="No document versions" text="Published organisation documents will appear here." />}
     {catalog.data?.data.map(doc => <article className="intake-card" key={doc.id}>
       <h3>{doc.versions[0]?.title ?? doc.key}</h3>
       {doc.versions.map(version => <div className="paging" key={version.id}>
@@ -129,7 +131,8 @@ export function Knowledge({ identity }: { identity: Identity }) {
           <button disabled={edit.isPending} onClick={() => edit.mutate({ path: `/knowledge/versions/${version.id}/reindex` })}>Reindex</button>}
       </div>)}
     </article>)}
-    {review.error && <p role="alert">{review.error.message}</p>}
+    {['ADMIN', 'PRODUCT_MANAGER'].includes(identity.role) && review.isPending && <Loading name="feedback review queue" />}
+    {review.error && <Failure error={review.error} retry={() => void review.refetch()} />}
     {review.data && <section><h2>Feedback review</h2>
       {!review.data.data.length && <p>No feedback awaiting review.</p>}
       {review.data.data.map(item => <form key={item.id} className="intake-card product-form" onSubmit={event => {
@@ -157,12 +160,16 @@ export function Inbox({ identity }: { identity: Identity }) {
   const rows = useQuery({ queryKey: key, queryFn: () => request('/notifications', inbox), refetchInterval: 3000 });
   const seen = useMutation({
     mutationFn: (id: string) => request(`/notifications/${id}/read`, response, jsonPost()),
-    onSettled: () => void cache.invalidateQueries({ queryKey: key }),
+    onSettled: () => {
+      void cache.invalidateQueries({ queryKey: key });
+      void cache.invalidateQueries({ queryKey: ['overview', identity.id] });
+    },
   });
-  return <section className="intake"><h1>Inbox</h1>
-    {rows.isPending && <p role="status">Loading notifications…</p>}
-    {(rows.error || seen.error) && <p role="alert">{(rows.error ?? seen.error)?.message}</p>}
-    {rows.data?.data.length === 0 && <p>No notifications yet.</p>}
+  return <section className="intake"><Heading title="Inbox" description="Review reminders and follow-ups assigned to you." />
+    {rows.isPending && <Loading name="notifications" />}
+    {rows.error && <Failure error={rows.error} retry={() => void rows.refetch()} />}
+    {seen.error && <p className="error" role="alert">{seen.error.message}</p>}
+    {rows.data?.data.length === 0 && <Empty title="No notifications yet" text="Scheduled follow-ups will appear here when they are due." />}
     {rows.data?.data.map(item => <article className="intake-card" key={item.id}>
       <Link to={`/requests/${item.requestId}`}>{item.message}</Link>
       <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>

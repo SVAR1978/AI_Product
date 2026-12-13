@@ -50,29 +50,31 @@ The seed runs in development and is safe to repeat. It preserves existing passwo
 
 Set `OPENAI_API_KEY` in your local `.env` before starting the worker for live decisions. `OPENAI_MODEL` defaults to `gpt-4o-mini`. `npm run dev` starts the API, worker, sandbox and web app. Existing installations should run `npm run db:migrate` before starting the services.
 
-Sign in and open **Requests**. Submit a brief problem statement. If the worker asks a question, send a reply or select **Start a new conversation** to add information across sessions. **Classification history** shows each revision and its evidence. With no key configured, the worker records `MODEL_NOT_CONFIGURED`, and the request history remains available. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+Sign in and choose **New request** from the overview or Requests. Submit a brief problem statement. If the worker asks a question, send a reply or select **Start a new conversation** to add information across sessions. **Classification history** shows each revision and its evidence. With no key configured, the worker records `MODEL_NOT_CONFIGURED`, and the request history remains available. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
 
 ### Investigate the collection sandbox
 
 Open [Collection Management System](http://127.0.0.1:4101) for daily and overall totals, payment records, agent productivity, policy and calculation logs. Seed data is installed automatically in the sandbox database. Run `npm run sandbox:reset` to reset local synthetic payments and logs.
 
-As the requester, report that the dashboard for **2026-03-31** shows four transactions and 3,800 minor units when you expect two and 2,200. Open **Patch approvals** with the engineer account to review the evidence and approve a candidate for isolated testing. The request shows the actual test report and local review artifact. [Phase 3 demo](docs/demo/PHASE_3.md)
+As the requester, report that the dashboard for **2026-03-31** shows four transactions and 3,800 minor units when you expect two and 2,200. Open **Approvals** with the engineer account to review the evidence and approve a candidate for isolated testing. The request’s **Investigation** tab shows the evidence, highlighted diff, assertion results, and local review artifact. **Tool history** shows the recorded requests and tool results. [Phase 3 demo](docs/demo/PHASE_3.md)
 
 ### Review a product request
 
-Submit a feature or enhancement through **Requests**. Use the conversation to answer product questions. Open **Product** to see the generated PRD, grant access to another organisation member, or submit an attributed requirement. Use a shared topic such as `report_access` for related statements.
+Submit a feature or enhancement through **Requests**. Use the conversation to answer product questions. Open **Product requirements** to see the generated PRD, grant access to another organisation member, or submit an attributed requirement. Use a shared topic such as `report_access` for related statements.
 
 The product-manager account can resolve conflicts and approve or reject the current version. A later statement makes any earlier draft ineligible for approval, and unresolved conflicts block new tickets. Approved versions and their tickets remain visible in history. [Phase 4 demo](docs/demo/PHASE_4.md)
 
 ### Search knowledge and manage delivery
 
-Use **Knowledge** to search indexed text and Markdown and inspect the exact cited version. Administrators can ingest documents and reindex existing versions. Product managers and administrators can review stakeholder feedback for publication to the organisation’s knowledge base. **Inbox** shows due follow-ups.
+Use **Knowledge base** to search indexed text and Markdown and inspect the exact cited version. Administrators can ingest documents and reindex existing versions. Product managers and administrators can review stakeholder feedback for publication to the organisation’s knowledge base. **Inbox** shows due follow-ups.
 
-Use the **Workflow** section of a request to assign an owner, schedule a reminder, validate the current evidence, confirm a resolution, or reopen the request. Approved product versions expose ticket status, blockers, dependencies and completion evidence. A reopened request preserves earlier decisions and confirmations. [Phase 5 demo](docs/demo/PHASE_5.md)
+Use the **Workflow** tab of a request to assign an owner, schedule a reminder, validate the current evidence, confirm a resolution, or reopen the request. Approved product versions expose ticket status, blockers, dependencies and completion evidence. A reopened request preserves earlier decisions and confirmations. [Phase 5 demo](docs/demo/PHASE_5.md)
 
 `KNOWLEDGE_EMBEDDINGS=disabled` uses PostgreSQL lexical search. To enable semantic search, set `KNOWLEDGE_EMBEDDINGS=openai` with a valid `OPENAI_API_KEY`, restart the API and worker, and reindex existing documents. Indexing and search send relevant text to the configured embedding provider. The default model uses 1,536 dimensions and the database ranks vectors by cosine distance. [OpenAI embedding configuration](https://developers.openai.com/api/docs/guides/embeddings)
 
-## Verify the foundation
+Use **Engineering tickets** to filter delivery status and open the approved PRD version that generated each ticket. Administrators can filter the **Audit log** by workflow, tools, product, failures, or model calls.
+
+## Verify the workspace
 
 ```sh
 npm run typecheck

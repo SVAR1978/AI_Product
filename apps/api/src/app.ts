@@ -14,6 +14,7 @@ import { requestRoutes } from './requests/routes.js';
 import { engineeringRoutes } from './engineering/routes.js';
 import { productRoutes } from './product/routes.js';
 import { knowledgeRoutes } from './knowledge/routes.js';
+import { workspaceRoutes } from './workspace/routes.js';
 import { lifecycleRoutes } from './lifecycle/routes.js';
 import type { EmbeddingProvider } from '@agent/ai';
 
@@ -59,6 +60,7 @@ export function createApp(
   api.use(engineeringRoutes(db, auth.authenticate));
   api.use(productRoutes(db, redis, auth.authenticate, rateLimit.namespace));
   api.use(knowledgeRoutes(db, auth.authenticate, embeddings));
+  api.use(workspaceRoutes(db, auth.authenticate));
   api.use(lifecycleRoutes(db, redis, auth.authenticate, rateLimit.namespace));
   api.get('/users', auth.authenticate, requirePermission('users:read'), async (req, res) => {
     res.set('Cache-Control', 'no-store');

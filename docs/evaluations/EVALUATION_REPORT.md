@@ -70,3 +70,16 @@ The product workflow tests use scripted model decisions. The PRD and ticket reco
 | Chrome smoke check | A synthetic document was submitted in the browser, indexed by the running worker, found by lexical search and opened through its source-version link. Inbox navigation and a 390 px viewport were verified. |
 
 Live OpenAI semantic quality was outside this run. Vector ranking was exercised by pgvector with deterministic embeddings. The [Phase 5 demonstration](../demo/PHASE_5.md) includes the recorded workflow checks.
+
+## Phase 6 verification
+
+Verified on 13 December 2026 with the running Vite frontend, Express API, Collection Management System, PostgreSQL and Redis.
+
+| Check | Actual result |
+| --- | --- |
+| Type check and production build | Both passed. Vite reported the existing Zod annotation warnings and a 777 kB JavaScript bundle before gzip. |
+| Unit and integration suites | 19 unit tests and 30 integration tests passed. Integration assertions cover tenant and role scopes, tied timestamps at an audit page boundary, raw payload omission, recorded model usage, measured tool duration, approval queues and approved or historical tickets. |
+| Browser and sandbox | Chrome exercised the running workspace at desktop and 390 px viewport widths. Checks covered request submission, investigation evidence from the real sandbox, Docker-generated assertions and diff, tool history, workflow, PRD and conflict history, exact-version PRD approval, a persisted ticket update, knowledge source links, and organisation audit filtering. |
+| Browser states | Verified a delayed tickets response with loading feedback, a simulated HTTP 503 followed by a successful retry to the real backend, an empty tool history, a requester audit denial with HTTP 403, and mobile views without page-level horizontal overflow. |
+
+The browser checks used synthetic workflow records and real application APIs. The Phase 6 run did not verify live model generation. Tool events recorded before Phase 6 may have no duration.

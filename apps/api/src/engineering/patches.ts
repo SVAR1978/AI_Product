@@ -42,13 +42,14 @@ export async function proposePatch(tx: Prisma.TransactionClient, base: EventBase
 
 export async function finishTests(tx: Prisma.TransactionClient, base: EventBase, outcome: ToolOutcome): Promise<WorkStatus> {
   const patch = await tx.patchProposal.findFirst({ where: { requestId: base.requestId, revision: base.revision, status: 'APPROVED' } });
+  const timing = outcome.result.durationMs === undefined ? {} : { durationMs: outcome.result.durationMs };
   const report = testReport.safeParse(outcome.result.status === 'ok' ? outcome.result.output : null);
   const observation = reproduction.safeParse(patch?.observation);
   if (!patch || !report.success || !observation.success) {
     if (patch) await tx.patchProposal.update({ where: { id: patch.id }, data: { status: 'TEST_FAILED' } });
     await tx.workEvent.create({ data: evidence('FAILURE', base, {
       code: outcome.result.status === 'ok' ? 'TEST_REPORT_INVALID' : outcome.result.code,
-      reason: 'The runner did not return a usable protected test report.',
+      reason: 'The runner did not return a usable protected test report.', ...timing,
     }) });
     return 'ESCALATED';
   }
@@ -63,7 +64,7 @@ export async function finishTests(tx: Prisma.TransactionClient, base: EventBase,
     && equalTotals(retest.expected, observation.data.expected);
   const testsPassed = integrity && data.exitCode === 0 && data.tests.every(item => item.passed);
   await tx.patchProposal.update({ where: { id: patch.id }, data: { status: testsPassed ? 'VERIFIED' : 'TEST_FAILED', report: data } });
-  await tx.workEvent.create({ data: evidence('TEST', base, { patchId: patch.id, integrity, report: data }) });
+  await tx.workEvent.create({ data: evidence('TEST', base, { patchId: patch.id, integrity, passed: testsPassed, report: data, ...timing }) });
   if (testsPassed) {
     await tx.workEvent.create({ data: evidence('REVIEW', base, {
       adapter: 'LOCAL', patchId: patch.id, approvalDigest: patch.digest, candidateDigest: data.candidateDigest,

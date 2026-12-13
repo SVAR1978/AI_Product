@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { directorySchema, identitySchema } from '@agent/contracts';
 
-const errorSchema = z.object({ error: z.object({ message: z.string() }) });
+const errorSchema = z.object({ error: z.object({ message: z.string() }), requestId: z.uuid().optional() });
 const sessionResponse = z.object({ data: identitySchema });
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, message: string) {
+  constructor(public readonly status: number, message: string, public readonly requestId?: string) {
     super(message);
   }
 }
@@ -15,7 +15,8 @@ export async function request<T>(path: string, response: z.ZodType<T>, options?:
   const body: unknown = await result.json().catch(() => null);
   if (!result.ok) {
     const parsed = errorSchema.safeParse(body);
-    throw new ApiError(result.status, parsed.success ? parsed.data.error.message : 'The service is unavailable.');
+    throw new ApiError(result.status, parsed.success ? parsed.data.error.message : 'The service is unavailable.',
+      parsed.success ? parsed.data.requestId : undefined);
   }
   const parsed = response.safeParse(body);
   if (!parsed.success) throw new Error('The service returned an unexpected response.');
