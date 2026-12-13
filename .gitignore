@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+packages/database/src/generated/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log

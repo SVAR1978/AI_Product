@@ -1,0 +1,31 @@
+# API design
+
+All application routes are under `/api/v1`. The sandbox has a separate private service API with fixed query endpoints. The app exposes only authenticated sandbox views and bounded reproduction operations.
+
+Phase 1 implements API liveness and readiness, auth login/logout/me, and a scoped read-only administrator directory. The sandbox service exposes its own liveness and database readiness on the same health paths. Login and logout require the configured browser `Origin`. The directory accepts an optional `cursor` and returns `meta.nextCursor`. Membership management and the remaining routes below are planned.
+
+## Contract
+
+Successful responses use `{ data, meta? }` with an optional cursor for lists. Errors use `{ error: { code, message, details? }, requestId }`. The API returns `X-Request-Id`, uses ISO 8601 UTC timestamps and validates every mutation. Use cursor pagination and bounded filters. Request creation returns `201`. Agent-triggering mutations that enqueue work return `202`. Use `401` for unauthenticated access, `403` for prohibited actions on visible resources, `404` for invisible resources, `409` for stale revisions, conflicts or idempotency mismatches, and `429` for rate limits. Expose safe validation errors in `400` responses.
+
+Require `Idempotency-Key` on creates, message submission, approvals and other repeatable writes. Artifact-sensitive mutations include an expected version or hash. The worker resolves permissions from data at dispatch. Poll request detail and timeline with React Query while active, using a cursor to fetch recent changes.
+
+| Method and route | Request and response | Authorization |
+| --- | --- | --- |
+| `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Email/password login, session cookie, session termination, current membership | Login is public and rate-limited. Others use cookie identity. |
+| `GET /users`, `PATCH /users/:id/membership` | Scoped directory and audited role or active-state changes | Admin for membership management. |
+| `GET /overview`, `GET /requests`, `POST /requests`, `GET /requests/:id` | Scoped counts, filters and pagination, intake body, current state and revision | Requester sees owned or shared requests. Assigned staff and scoped admin can see relevant requests. |
+| `GET /requests/:id/conversations`, `POST /requests/:id/conversations`, `GET /conversations/:id/messages`, `POST /conversations/:id/messages` | Session lists, create session, messages and asynchronous user reply | Scoped request participants and assigned staff. |
+| `GET /requests/:id/workflow`, `GET /requests/:id/classifications`, `GET /requests/:id/contexts` | Timeline cursor, classification history, facts, assumptions, open questions and evidence links | Scoped request access. |
+| `GET /requests/:id/investigations`, `GET /requests/:id/tool-executions`, `GET /investigations/:id/artifacts` | Hypotheses, sanitized results, diffs, review and escalation reports | Assigned engineering staff and admin. Requesters receive scoped summaries in the timeline. |
+| `GET /requests/:id/prds`, `GET /prds/:id/versions/:version`, `GET /prds/:id/conflicts`, `POST /conflicts/:id/decisions` | Versioned PRDs, sources and conflicts. Decisions include disposition, affected version and reason. | Scoped product staff decide. Participants may read shared product material. |
+| `GET /requests/:id/tickets`, `PATCH /tickets/:id` | Ticket list, status, dependencies, version and acceptance evidence. Ticket creation is an approved workflow action. | Scoped product or engineering staff mutate. Requesters see progress summaries. |
+| `GET /approvals`, `POST /approvals/:id/decisions` | Pending and past approvals. Decision includes approve/reject, reason, artifact version and hash. | Policy checks per-action capability and separation of duties where required. |
+| `POST /requests/:id/reopen`, `POST /requests/:id/feedback`, `POST /feedback/:id/review` | Reason, supporting evidence and optional validation artifact link. Review marks whether feedback is reusable with explicit provenance. | Scoped requester/staff submit. An authorized reviewer validates feedback. |
+| `GET /knowledge/search`, `GET /knowledge/documents/:id`, `POST /knowledge/documents` | Scoped search, source versions and metadata. Ingestion takes UTF-8 content and identifiers and schedules embedding. | Scoped members read. Admin ingests. |
+| `GET /notifications`, `PATCH /notifications/:id` | List and mark own notifications read | Recipient only. |
+| `GET /audit`, `GET /evaluations` | Audit events, errors, latency, model usage and stored evaluation runs | Admin. Evaluation runner uses a dedicated service identity in demo/test modes. |
+| `GET /sandbox/status`, `GET /sandbox/collections`, `GET /sandbox/agents`, `POST /sandbox/reproductions` | Synthetic sandbox status, fixture-backed results and a typed reproduction request | Signed-in users with sandbox access. Reset is a local seed command outside the public API. |
+| `GET /health/live`, `GET /health/ready` | Minimal service state. Provider availability recorded separately from database readiness. | Health checks expose minimal public metadata. |
+
+Implement domain routes incrementally with shared schemas. Generate or maintain an OpenAPI description from implemented contracts before submission. Registered tool calls from public routes, such as sandbox reproduction, pass through the same central permission and validation gateway as workflow and background calls. Clients have no raw tool execution endpoint.

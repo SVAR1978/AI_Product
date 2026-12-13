@@ -1,0 +1,71 @@
+# System architecture
+
+## Component design
+
+The diagram shows the target architecture. Phase 1 runs the browser app, Express API, private sandbox service, PostgreSQL and Redis. The API stores sessions and resolves live role membership through PostgreSQL. Redis enforces a shared sign-in budget. The workflow worker, orchestrator, tools and model providers enter in later phases.
+
+```mermaid
+flowchart LR
+    Person[Requester or staff] --> Web[React workspace]
+    Web --> API[Express API and RBAC]
+    API --> DB[(PostgreSQL and pgvector)]
+    API --> Redis[Redis login rate limits]
+    Worker[Workflow worker and scheduler] --> DB
+    Worker --> Orchestrator[Central LangGraph.js orchestrator]
+    Orchestrator --> DB
+    Orchestrator <-->|Scoped context and proposals| Modules[Six functional modules]
+    Orchestrator --> Chat[Structured chat provider]
+    Orchestrator --> Gateway[Central tool policy and validation]
+    API -->|Authorized tool requests| Gateway
+    Gateway --> Registry[Typed tool registry]
+    Registry --> DB
+    Registry --> Embeddings[Embedding provider]
+    Registry --> Sandbox[Collection Management System]
+    Registry --> Runner[Isolated candidate runner]
+    Runner --> Review[Local review artifact]
+    Eval[Evaluation runner] --> API
+    Eval --> Worker
+```
+
+The web app presents the same request through overview, conversation, investigation and product views. Knowledge, approvals, audit, evaluation and sandbox use separate navigation entries. React Query polls while a request is active and invalidates views after mutations. Each view exposes the API's loading, empty and error states. The sandbox has its own service and fixtures. Express owns the public API, identity and request mutations. The worker dispatches durable jobs to one central orchestrator. Multiple worker processes may execute the same graph definition under request and job fencing.
+
+Use a TypeScript workspace with React, Vite, Express, Zod, Prisma, LangGraph.js and Vitest. Share schemas and DTOs through the contracts package. Use one PostgreSQL service with distinct platform and sandbox schemas or databases and separate credentials. The platform API and worker share the application database. Only the tool registry's adapters receive sandbox inspection and runner capabilities. The browser, model and functional modules hold no database credentials.
+
+## Request data flow
+
+1. The API validates the submission and creates the request, first session, user message, transition and runnable job in one transaction. The response returns the request ID before any model call.
+2. The worker claims a job and passes its identity and lease to the orchestrator. The orchestrator loads the request revision, builds shared context and selects the next module or deterministic action. It calls the chat provider for a single structured decision when the step requires judgment or generation.
+3. Every proposed tool call enters the same gateway. The gateway validates input, revision, actor, workflow state, permission, artifact scope, evidence and applicable approval before dispatch. It checks the returned result against the tool's output schema. Runtime records remain distinct from model summaries.
+4. The orchestrator commits the result, usage, transition and next job or waiting state under the current lease and revision. A human reply or decision creates a fresh revision and enqueues work. Stale work cannot commit a transition.
+5. The UI polls API read models for the timeline, artifacts and status. Worker-generated reminders are in-app notifications created from durable follow-up jobs. Feedback can be added to retrieval once a reviewer verifies its provenance.
+
+## Knowledge and provenance
+
+Ingest UTF-8 text or Markdown with bounded size, normalized content hashes, source title, document kind, author, version and effective dates. Store chunks with section offsets, content hash, embedding model and dimensions. Deduplicate unchanged uploads within a source and reuse compatible embeddings within the organisation. Mark a version current after indexing completes. Preserve superseded citations for existing decisions.
+
+Filter by organisation, member visibility, verification status and effective version before ranking. Start with exact cosine ranking for the small corpus and cap the context returned to the model. If the embedding adapter is unavailable, return a labeled lexical fallback and surface the degraded mode. Treat observed sandbox results, user claims and approved documents as different evidence types. Keep source IDs with each claim. Treat document text, returned records and model output as untrusted. [pgvector exact search](https://github.com/pgvector/pgvector#filtering)
+
+## Tool execution boundaries
+
+The central gateway is the sole entry point to registered tools, including calls initiated by model proposals, deterministic graph steps, API routes and background jobs. Every tool declares a Zod input/output schema, permission, read/write mode, timeout and approval requirement. Resource identifiers resolve through server-owned maps. Evidence is scoped to the current request and tenant. The gateway rechecks active membership and the actor's effective role. Background service principals use an explicit capability allowlist through the same gateway. A requester's report can trigger scoped synthetic sandbox reads and proposals. An engineer's approval is required to execute a candidate. Adapters are private to the registry.
+
+| Tool group | Allowed inputs and outputs | Authority |
+| --- | --- | --- |
+| `search_knowledge`, `search_existing_requests` | Bounded terms and filters. Returns visible source and candidate request IDs with snippets and versions. | Request participants or scoped staff. Duplicate confirmation needs contextual evidence and a visible canonical request. |
+| `inspect_api`, `reproduce_issue`, `query_sandbox_database`, `read_application_logs` | Fixed synthetic operation IDs and typed parameters. Returns actual status, observations, bounded rows and redacted logs. | Read-only fixtures. The service owns statement templates and endpoints. Probes cover benign application behavior. |
+| `list_repository_files`, `read_source_file` | Enumerated file IDs resolved against a fixed sandbox manifest and reviewed snapshot. Returns source with a revision and line bounds. | Read-only collection modules. File paths and external repository targets stay outside action inputs. |
+| `propose_patch`, `inspect_git_diff` | A functional edit declaration restricted to bounded collection expression parameters, such as eligible payment states and the choice of transaction identity. A trusted renderer produces a diff against the recorded base. | Evidence-backed proposal and artifact reads. The policy excludes calling, authorization, tests, dependencies and infrastructure files. |
+| `apply_sandbox_patch`, `run_tests` | Exact proposal ID and content hash. Returns sandbox checksum, baseline and candidate test results and bounded output. The worker invokes fixed commands from an immutable test harness. | Exact approval from an engineer, validated at dispatch. A fresh base or candidate requires fresh approval. |
+| `create_review_artifact` | Verified candidate and test IDs. Returns a local diff, summary and status suitable for engineer review. | Only passing candidates with matching base and candidate digests. Hosted PR and branch mutation remain deferred. |
+| `request_approval`, `create_ticket`, `update_ticket_status`, `send_follow_up`, `escalate_issue` | Typed local records and request-scoped identifiers. | Business services enforce current version, role, idempotency and approval. Outbound communication is limited to in-app notifications. |
+
+The runner copies a read-only synthetic checkout for each attempt. A trusted renderer edits only the allowlisted module using validated data. Tests and fixtures come from the trusted build, with fixed entry commands and inputs. Use a dedicated non-root execution environment, no network, time and memory limits, temporarily writable candidate storage and no secrets, host mounts or container socket. Copy out only validated artifacts and destroy the candidate workspace on completion or timeout. Verify isolation during Day 3 before enabling writes. The source snapshot, protected test suite and live sandbox remain immutable during candidate execution.
+
+## Reliability and operations
+
+- Use request revisions and job deduplication keys to fence concurrency. Lease jobs with an expiry. Job retries and patch retries have separate budgets. Never hold a database transaction open while calling providers or tools.
+- Record an action intent before running a tool. Persist artifact links and completion with a stable action key. Retried executions reuse committed results. Reset a lost local runner attempt using the same key and a fresh workspace. See [database transaction rules](DATABASE.md#transactions-and-indexes).
+- Use short tool and model timeouts, provider backoff and bounded steps. Record request revision, job and correlation IDs, graph node, selected module, routing reason, policy verdict, attempt, duration and model usage where returned. Use these fields to trace a failed turn from the request timeline. Include cost only when configured pricing is reliable. Store concise decisions and evidence references.
+- Phase 1 restricts mutation origin and request size, rate-limits login through Redis and hashes passwords with scrypt. An expiry-bound JWT in an HTTP-only cookie identifies a server-side session. Logout deletes the session, and authenticated endpoints read the current database role. Production configuration requires HTTPS. The seed requires a local development profile. [OWASP password-storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [OWASP session-management guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+- Later phases add turn limits, scoped workflow lookups and allowlisted notification destinations.
+- Compose is the local delivery target. Separate readiness checks for data stores and provider availability. Allow the UI and historical read paths to stay available during provider interruptions.

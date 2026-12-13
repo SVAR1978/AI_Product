@@ -1,0 +1,48 @@
+# Requirements and traceability
+
+## Source and scope
+
+The six-page recruitment PDF defines the assignment outcomes, five mandatory scenarios and final deliverables. The pasted request is the implementation brief. It adds stack preferences, explicit acceptance criteria and a Phase 0 review gate. The PDF permits stack choices and prioritizes a working end-to-end slice within seven calendar days. It also explicitly requires a short demonstration video. The current workspace was inspected on 13 December 2026 and contained only the empty tracked README and the initial commit `d1685b8`.
+
+The user's architecture decision requires central stateful orchestration, six functional modules and a shared tool gateway. Build one deployable LangGraph.js workflow for a seeded organisation. Exercise the same orchestration, tool registry and permissions through five assignment scenarios and unseen inputs. The preview is based on synthetic collection records, a small curated knowledge base and four role accounts. Demonstrate how the system reaches a decision and how it reacts when evidence or approvals are missing.
+
+## Requirement traceability matrix
+
+Phase 0 planning is complete. Phase 1 implements the identity, database and service foundation. R10 covers the implemented organization and role checks, R11 covers the login and role-aware directory, and R13 covers local infrastructure, migrations, seed and test setup. The remaining acceptance evidence for those rows and the other runtime rows belongs to later phases. Numbered brief references refer to the user's pasted implementation brief.
+
+| ID | Source | MVP commitment | Acceptance evidence | Day |
+| --- | --- | --- | --- | --- |
+| R01 | PDF §2A and §3, brief §§5–6 | Dynamic questions, structured facts and assumptions, multiple sessions per request | Answer across sessions, restart, and verify the agent retains the answer and avoids repeating it | 2 |
+| R02 | PDF §2B, brief §7 | Five classifications plus pending, append-only revisions and evidence, confidence estimate, unresolved questions and next action | Observe a justified revision and verify that semantic similarity alone cannot trigger duplicate status | 2–5 |
+| R03 | PDF §2C, brief §§8–9, 17 | Compare expected and actual behavior using real synthetic sandbox API results, records, logs, source and policy | Show linked tool outputs and corroborating evidence for a functional root cause | 3 |
+| R04 | PDF §2C, brief §§8–9, 14, 17 | Propose and apply an approved, typed functional correction to a disposable sandbox copy. Run real tests and create a local review artifact | Confirm the baseline fails, the candidate passes regression and protected-policy checks, and the review links to the exact diff and test run | 3 |
+| R05 | PDF §2C and §4, brief §§8, 18, 23 | Bounded attempts and escalation with evidence, candidate diffs and actual failure output | Drive a failing candidate through reassessment and recovery or escalation. Verify the baseline is unchanged | 3, 6 |
+| R06 | PDF §2D, brief §10 | Versioned 20-section PRD with alternatives, confirmed inputs, labeled assumptions, explicit unknowns and measurable criteria | Validate the artifact schema, version history and source links. Leave baseline and target unknown when stakeholders have supplied neither | 4 |
+| R07 | PDF §2D, brief §§10–11, 14 | Preserve competing requirements with author, timestamps and affected PRD section. Block stale approvals and ticket generation until a valid decision and approval exist | Produce a conflict, attempt blocked approval, have a product manager decide it, then approve a new PRD version and create tickets once | 4 |
+| R08 | PDF §2E, brief §§12, 14 | Persistent statuses, ticket dependencies, blockers, notifications, follow-ups, validation and reopen | Restart with a pending reminder and verify one notification. Reopen using feedback and preserve prior verification history | 4–5 |
+| R09 | PDF §2F, brief §13 | Plain-text and Markdown ingestion, versioned chunks, embeddings, scoped semantic retrieval, reviewed feedback and duplicate candidates | Retrieve a current business rule with provenance, exclude superseded versions by default, and demonstrate reviewed feedback changing the evidence offered | 5 |
+| R10 | PDF §3, brief §§4–5, 9, 14–16, 23 | Validated actions, server-side RBAC, isolated tool execution, transactional persistence and approvals bound to artifacts | Test cross-org access, stale approvals, schema errors, concurrent replies and worker interruption | 1–6 |
+| R11 | PDF §3, brief §§19–21, 24 | Role-aware UI backed by REST, structured audit trail, model usage and latency, budget limits | Complete a request through UI and trace its transition, tool duration, decisions and available token counts | 1–6 |
+| R12 | PDF §§3–4, 6, brief §§18, 22 | Deterministic, integration and separate live-provider evaluation for all five scenarios and held-out inputs | Publish JSON results and a human-readable report with commands, actual outcomes, run types, measured latency and explicitly skipped checks | 6–7 |
+| R13 | PDF §5, brief §§27–29 | Docker Compose setup, CI, migrations, synthetic seed/reset, source history, architecture, API, decisions, limitations and demo instructions | Rebuild from a clean checkout and execute setup, seed/reset and test commands. Check the submission's source history and docs | 1, 7 |
+| R14 | PDF §5 | Short demonstration video | Record the running application, show observable outcomes for all five scenarios and provide the recording location | 7 |
+| R15 | Brief §§26, 30–31 | Requirements, scope, architecture, workflow, database, API, safety boundaries, roadmap, decisions and directory plan | Review the linked Phase 0 artifacts before scaffolding the app | 1 |
+| R16 | User's mandatory architecture decision | One LangGraph.js orchestrator owns shared context, state, routing, retries and termination. Six functional modules return typed proposals. All tools use one permission and validation gateway. | Verify the modules have no peer, provider or registry dependencies. Deny unauthorized calls from graph, API and job entry points. Resume from stored state after restart, stop repeated decisions, and assert zero chat calls for deterministic paths. | 2–6 |
+
+## Mandatory scenario checks
+
+| Scenario | Inputs and expected observable outcome |
+| --- | --- |
+| 1. Ambiguous collection dashboard | Submit the original vague request. Supply a date, timezone, metric and expected count or amount only as requested. Compare a baseline API result to fixture-backed evidence. Inspect logs, selected records and relevant source. Record a failing reproduction, review a proposed correction and verify the approved candidate with the same inputs and a broader suite. |
+| 2. Ambiguous productivity request | Submit the proposed AI solution alone. Clarify users, bottleneck and desired outcome across turns. Compare a process change and an AI-assisted option where supported by evidence. Generate a versioned PRD with measurable acceptance criteria, measurement plan and clearly proposed or unknown targets. Approve as a product manager and verify ticket provenance. |
+| 3. Calls after 7 PM | Start from the requester’s reported bug. If the agent initially classifies it as a bug, preserve that history. Compare effective configuration, observed behavior, timezone and the approved calling policy. Record an evidence-based operational classification and leave the restriction intact. A deterministic fixture separately tests correction of an intentionally wrong initial classification. |
+| 4. Contradictory requirements | Two distinct actors propose incompatible report-access rules. Keep both statements and the previously agreed version. Check that the affected PRD cannot be approved or used to generate tickets during the conflict. Record an authorized decision and a new version. |
+| 5. Failed resolution | Run a corrective candidate that fails an independent assertion. Capture exit status and failing assertions, expose them to the next agent step, enforce the attempt limit and escalate when evidence still fails to establish a safe fix. Compare the baseline checksum and confirm the report links to selected evidence, attempts and open questions. |
+
+## Scope and submission gaps to track
+
+- Initial deliverable uses a single organisation in the demo, scoped access throughout, in-app messaging, local tickets and a local review artifact. A hosted pull request is a separate stretch deliverable and a potential gap against PDF §2C. Show the adapter type in the review UI and report whether a real PR was demonstrated.
+- Automated corrections cover the synthetic collection calculation module using a small typed edit vocabulary. Other functional problems can be investigated using the available data and escalated with a report. General-purpose code editing and production integrations are outside the MVP.
+- Use one live chat and embedding provider through interfaces. Add a second connector only if the five scenario runs are stable. Index text and Markdown initially. Poll for activity and use PostgreSQL for jobs. Phase 1 uses Redis for sign-in rate limiting. Defer BullMQ, push updates, binary-document extraction, external notifications and automatic deployment.
+- Implement resolution confirmation, context requests, PRD and patch approvals, conflict decisions and sandbox review. Operational or high-impact configuration changes are handed to authorized operators with a record of the decision.
+- Day 7 status should identify unverified criteria separately from failed or deferred criteria. Stop claiming a candidate is ready if any required verification evidence is missing.
