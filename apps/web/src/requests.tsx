@@ -157,10 +157,11 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
       <nav aria-label="Request views" className="section-tabs">{tabs.map(item => <Link key={item.key}
         aria-current={tab === item.key ? 'page' : undefined} to={item.key === 'conversation' ? `/requests/${id}` : `?tab=${item.key}`}>
         {item.title}</Link>)}</nav>
-      {data.lastFailure && <p className="error" role="alert">
+      {data.status === 'ESCALATED' && data.lastFailure && <p className="error" role="alert">
         {data.lastFailure === 'MODEL_NOT_CONFIGURED' ? 'The worker needs a configured model provider. You can add information after setup.' :
           data.lastFailure === 'MODEL_AUTH_FAILED' ? 'The model provider rejected the credential. Check the configured API key and model access, then restart the worker.' :
-            data.failureReason ?? `Processing paused with code ${data.lastFailure}.`}
+            data.lastFailure === 'MODEL_REJECTED' ? 'The provider rejected this request. Check that the configured model is available to your account.' :
+              data.failureReason ?? `Processing paused with code ${data.lastFailure}.`}
       </p>}
       {tab === 'conversation' && <>
       <div className="request-columns">

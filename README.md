@@ -16,6 +16,30 @@ Phase 5 adds document ingestion, attributed search, reviewed feedback, duplicate
 Phase 6 adds responsive request, engineering, product and approval views, plus tickets, knowledge and audit. Phase 7 adds live scenario evaluation and fault-injection regressions. Phase 8 adds container deployment and CI. The stack uses React/Vite, Express, LangGraph.js, Prisma, PostgreSQL/pgvector, Redis, Vitest and Docker. [System architecture](docs/architecture/ARCHITECTURE.md)
 
 
+## Demonstration videos
+
+These five recordings follow the assignment scenarios from intake through human review and recovery.
+
+### 1. Ambiguous dashboard bug
+
+The agent asks for missing details, reproduces the incorrect collection totals, gathers sandbox evidence, and sends a proposed fix for engineer approval and isolated testing. [Watch video 1](https://drive.google.com/file/d/1hIbuJ4vYVsCxY21AoZn5tV3_dAJjzwj0/view?usp=drive_link)
+
+### 2. Ambiguous productivity request
+
+The agent clarifies which work slows down collection agents and turns the answers into a product requirements document with alternatives, measurable targets, and an approval step for generating engineering tickets. [Watch video 2](https://drive.google.com/file/d/1PMxjp8UkXIQKneUvj2eFxJyjPXv5r_8J/view?usp=drive_link)
+
+### 3. Calls after 7 PM
+
+The agent checks the sandbox calling policy and uses the result to determine whether the reported restriction is intended. [Watch video 3](https://drive.google.com/file/d/1xXAAvKk4BnMQ54yGAFKBofmGc8mzNNlX/view?usp=drive_link)
+
+### 4. Conflicting stakeholder requirements
+
+Two stakeholders disagree about who may download a monthly CSV. The workflow preserves both statements and the original approval while a product reviewer resolves the conflict for the next PRD version. [Watch video 4](https://drive.google.com/file/d/1Y0Oq4vEPEd864jGhJ3LX7s0TtFYUHlKn/view?usp=drive_link)
+
+### 5. Failed candidate and recovery
+
+The workflow shows how a failed sandbox test informs the next candidate, how independent approval gates another attempt, and how the system limits retries. [Watch video 5](https://drive.google.com/file/d/1SuvGymn3NE22iXHoRdFaL3YVpTYm4yBb/view?usp=drive_link)
+
 ## Run locally
 
 Prerequisites are Node.js 22.12 or later, npm, and a running Docker engine with Compose v2. Use a recent Node 22 or 24 LTS release for local development.
