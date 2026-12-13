@@ -4,6 +4,8 @@ Use Prisma migrations for the application schema and reviewed SQL migrations for
 
 Phase 1 migrates `Organisation`, `User`, `Membership` and `Session`. Each session references a membership and has an expiry. The membership carries the active flag and organisation role. Password hashes live on the user, and normalized emails are unique. Compose enables pgvector when the application databases are initialized. The sandbox and platform connect as separate roles to separate databases. The diagram and table below cover the target schema.
 
+Phase 2 adds `WorkRequest`, `Conversation`, `WorkMessage`, `IntakeNote`, `ClassificationRevision`, `WorkEvent` and `AgentJob`. Request ownership references an organisation membership. Message and note foreign keys enforce that sessions and source messages belong to the request. Unique keys protect intake replay and limit classification and job records to one per revision. Model spends, job leases, workflow events and classification revisions survive process restarts.
+
 ```mermaid
 erDiagram
     ORGANISATION ||--o{ MEMBERSHIP : grants

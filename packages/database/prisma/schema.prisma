@@ -42,6 +42,7 @@ model Membership {
   organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   sessions       Session[]
+  workRequests   WorkRequest[]
 
   @@unique([organisationId, userId])
   @@index([userId])
@@ -55,4 +56,158 @@ model Session {
   membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
 
   @@index([membershipId, expiresAt])
+}
+
+enum WorkStatus {
+  GATHERING_CONTEXT
+  CLASSIFYING
+  AWAITING_INFORMATION
+  INVESTIGATING
+  DRAFTING_PRD
+  VALIDATING
+  ESCALATED
+}
+
+enum WorkCategory {
+  BUG
+  NEW_FEATURE
+  ENHANCEMENT
+  CONFIGURATION_OR_OPERATIONAL_ISSUE
+  DUPLICATE
+  PENDING_INVESTIGATION
+}
+
+enum Speaker {
+  HUMAN
+  ASSISTANT
+}
+
+enum NoteKind {
+  FACT
+  ASSUMPTION
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+}
+
+model WorkRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  organisationId String       @db.Uuid
+  ownerId        String       @db.Uuid
+  intakeKey      String       @db.Uuid
+  intakeHash     String
+  title          String
+  status         WorkStatus   @default(GATHERING_CONTEXT)
+  revision       Int          @default(1)
+  steps          Int          @default(0)
+  modelCalls     Int          @default(0)
+  summary        String?
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  owner          Membership   @relation(fields: [organisationId, ownerId], references: [organisationId, userId], onDelete: Cascade)
+  conversations  Conversation[]
+  messages       WorkMessage[]
+  notes          IntakeNote[]
+  classifications ClassificationRevision[]
+  events         WorkEvent[]
+  jobs           AgentJob[]
+
+  @@unique([organisationId, ownerId, intakeKey])
+  @@index([organisationId, ownerId, updatedAt])
+}
+
+model Conversation {
+  id        String      @id @default(uuid()) @db.Uuid
+  requestId String      @db.Uuid
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  request   WorkRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  messages  WorkMessage[]
+
+  @@unique([requestId, id])
+}
+
+model WorkMessage {
+  id             String       @id @default(uuid()) @db.Uuid
+  requestId      String       @db.Uuid
+  conversationId String       @db.Uuid
+  revision       Int
+  speaker        Speaker
+  content        String
+  clientKey      String?      @db.Uuid
+  questionSlot   String?
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  request        WorkRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [requestId, conversationId], references: [requestId, id], onDelete: Cascade)
+  sourcedNotes   IntakeNote[]
+
+  @@unique([requestId, id])
+  @@unique([requestId, clientKey])
+  @@index([requestId, revision, createdAt])
+}
+
+model IntakeNote {
+  id        String      @id @default(uuid()) @db.Uuid
+  requestId String      @db.Uuid
+  sourceId  String      @db.Uuid
+  kind      NoteKind
+  slot      String
+  value     String
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  request   WorkRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  source    WorkMessage @relation(fields: [requestId, sourceId], references: [requestId, id], onDelete: Cascade)
+
+  @@unique([requestId, sourceId, kind, slot, value])
+  @@index([requestId, createdAt])
+}
+
+model ClassificationRevision {
+  id        String       @id @default(uuid()) @db.Uuid
+  requestId String       @db.Uuid
+  revision  Int
+  category  WorkCategory
+  confidence Float
+  rationale String
+  evidenceIds String[]   @db.Uuid
+  unresolvedSlots String[]
+  nextAction String
+  canonicalRequestId String? @db.Uuid
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  request   WorkRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, revision])
+  @@index([requestId, createdAt])
+}
+
+model WorkEvent {
+  id           String      @id @default(uuid()) @db.Uuid
+  requestId    String      @db.Uuid
+  revision     Int
+  step         Int
+  kind         String
+  payload      Json
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  request      WorkRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, revision, step, kind])
+}
+
+model AgentJob {
+  id             String      @id @default(uuid()) @db.Uuid
+  requestId      String      @db.Uuid
+  conversationId String      @db.Uuid
+  revision       Int
+  status         JobStatus   @default(QUEUED)
+  availableAt    DateTime    @default(now()) @db.Timestamptz(3)
+  leaseUntil     DateTime?   @db.Timestamptz(3)
+  leaseToken     String?     @db.Uuid
+  attempts       Int         @default(0)
+  turnSteps      Int         @default(0)
+  request        WorkRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, revision])
+  @@index([status, availableAt])
+  @@index([status, leaseUntil])
 }

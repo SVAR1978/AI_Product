@@ -10,6 +10,7 @@ import type { ApiConfig } from './config.js';
 import { errorHandler, requestContext, sendError } from './http.js';
 import { principal, requirePermission } from './rbac.js';
 import { loginRateLimiter } from './redis.js';
+import { requestRoutes } from './requests/routes.js';
 
 export function createApp(
   config: ApiConfig,
@@ -37,7 +38,7 @@ export function createApp(
   });
   api.get('/health/ready', async (_req, res) => {
     const results = await Promise.allSettled([
-      db.$queryRaw`SELECT 1 FROM "Membership" LIMIT 1`,
+      db.$queryRaw`SELECT 1 FROM "AgentJob" LIMIT 1`,
       redis.ping(),
     ]);
     if (results.some(result => result.status === 'rejected')) {
@@ -48,6 +49,7 @@ export function createApp(
   });
 
   api.use('/auth', auth.router);
+  api.use(requestRoutes(db, redis, auth.authenticate, rateLimit.namespace));
   api.get('/users', auth.authenticate, requirePermission('users:read'), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const input = z.strictObject({ cursor: z.uuid().optional() }).safeParse(req.query);

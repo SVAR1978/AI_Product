@@ -15,4 +15,17 @@ Verified on 13 December 2026 in the local workspace using Node.js 25.9.0, npm 11
 
 An initial PostgreSQL launch failed before the schema was created because the Docker entrypoint could not execute the mounted bootstrap script. The project now copies the init script into the PostgreSQL image. A fresh volume initialized successfully using that image.
 
-The five assignment scenarios have no evaluation results yet. This report covers the Phase 1 delivery only.
+## Phase 2 verification
+
+Verified on 13 December 2026 against the local PostgreSQL and Redis services.
+
+| Check | Actual result |
+| --- | --- |
+| `npm run db:migrate` and Prisma schema diff | Applied the workflow migration to the platform database. Prisma reported no schema differences. The integration command applied the same migration in `agent_test`. |
+| `npm run typecheck` and `npm run build` | Passed. The development installation emitted Vite bundle-size and upstream Zod annotation warnings. |
+| `npm test` | 16 tests passed. Phase 2 covers question deduplication, permitted contradiction clarification, fabricated evidence rejection, duplicate corroboration, bounded retries, the OpenAI request format and tool input, output, permission and timeout checks. |
+| `npm run test:integration` | 19 tests passed using PostgreSQL and Redis. New cases exercise multi-session context, worker recreation, reclassification, a distinct product route, request ownership and tool evidence scope, denied-tool recovery, replay, expired leases, stale outcomes and transient retry limits. |
+| Chrome smoke check | Passed at 390 px width through the running API and worker. Submitted a request, saw the unconfigured-model state and added a message in a second conversation. The smoke fixture was cleaned up. |
+| `npm audit` | Zero advisories in the verified locked dependency tree. |
+
+The integration suite injects scripted model outputs. It exercises the real graph, database and tool gateway. The OpenAI adapter's HTTP contract uses a mocked response. A local model credential was unavailable, so live model behavior remains unverified. The five full assignment scenarios remain for later phases.

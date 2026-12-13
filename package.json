@@ -6,11 +6,12 @@
   "engines": { "node": ">=22.12" },
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "npm run build:packages && concurrently --kill-others --names api,sandbox,web \"npm:dev:api\" \"npm:dev:sandbox\" \"npm:dev:web\"",
+    "dev": "npm run build:packages && concurrently --kill-others --names api,worker,sandbox,web \"npm:dev:api\" \"npm:dev:worker\" \"npm:dev:sandbox\" \"npm:dev:web\"",
     "dev:api": "node --env-file-if-exists=.env --import tsx --watch apps/api/src/server.ts",
+    "dev:worker": "node --env-file-if-exists=.env --import tsx --watch apps/api/src/worker.ts",
     "dev:sandbox": "node --env-file-if-exists=.env --import tsx --watch apps/sandbox/src/server.ts",
     "dev:web": "npm run dev -w @agent/web",
-    "build:packages": "npm run build -w @agent/contracts && npm run db:generate && npm run build -w @agent/database",
+    "build:packages": "npm run build -w @agent/contracts && npm run db:generate && npm run build -w @agent/database && npm run build -w @agent/ai",
     "build": "npm run build:packages && npm run build -w @agent/api && npm run build -w @agent/sandbox && npm run build -w @agent/web",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.test.json",
     "db:generate": "prisma generate --schema packages/database/prisma/schema.prisma",
@@ -18,7 +19,7 @@
     "db:seed": "npm run build -w @agent/contracts && npm run db:generate && node --env-file-if-exists=.env --import tsx packages/database/src/seed.ts",
     "db:test:migrate": "node --env-file-if-exists=.env scripts/test-database.mjs",
     "test": "npm run build:packages && vitest run --exclude '**/*.integration.test.ts'",
-    "test:integration": "npm run build:packages && npm run db:test:migrate && node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run apps/api/test/auth.integration.test.ts"
+    "test:integration": "npm run build:packages && npm run db:test:migrate && node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run integration.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

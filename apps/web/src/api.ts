@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, response: z.ZodType<T>, options?: RequestInit): Promise<T> {
+export async function request<T>(path: string, response: z.ZodType<T>, options?: RequestInit): Promise<T> {
   const result = await fetch(`/api/v1${path}`, { ...options, credentials: 'same-origin' });
   const body: unknown = await result.json().catch(() => null);
   if (!result.ok) {

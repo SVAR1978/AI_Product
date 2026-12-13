@@ -1,6 +1,6 @@
 # Decision log
 
-D02 records the user's mandatory architecture. D01 and D04 have Phase 1 foundations. D11–D14 record Phase 1 implementation decisions. The remaining runtime decisions are planned.
+D02 records the user's mandatory architecture and has an initial Phase 2 implementation. D01 and D04 have Phase 1 foundations. D11–D14 record Phase 1 implementation decisions. D15–D17 record Phase 2 choices.
 
 | ID | Decision and context | Alternatives considered | Selected approach and trade-off |
 | --- | --- | --- | --- |
@@ -18,3 +18,6 @@ D02 records the user's mandatory architecture. D01 and D04 have Phase 1 foundati
 | D12 | Revoke sessions on logout and use current organisation roles | JWTs containing role grants; browser-managed tokens | **Implemented in Phase 1.** Expiring signed JWTs identify database-backed sessions through an HTTP-only cookie. Protected routes recheck organisation membership and role. Requests incur a scoped database lookup. |
 | D13 | Verify with real services while keeping local setup small | Containerize every app during Phase 1; use an in-memory database substitute | **Implemented in Phase 1.** Compose starts PostgreSQL and Redis. The TypeScript services run through local npm commands. Integration tests migrate a dedicated database and use Redis. Application image packaging remains a Phase 8 deliverable. |
 | D14 | Keep the first web screens small enough to maintain while the domain UI evolves | Add Tailwind and a component library at setup; local styles for the initial screens | **Implemented in Phase 1.** Use Vite, React, React Router and React Query with native controls and one stylesheet. Revisit shared components when more domain views are implemented. |
+| D15 | Make intake restartable and guard against superseded decisions | Keep live graph threads in memory; maintain separate LangGraph checkpoints | **Implemented in Phase 2.** Rebuild a bounded graph input from PostgreSQL for each durable job step. Match the request revision and lease token before committing. |
+| D16 | Support model replacement and validate every decision | Coupling routing to one SDK; parse free-form model text | **Implemented in Phase 2.** Use a provider interface and OpenAI Responses structured output adapter. Validate the output again with Zod and deterministic phase, scope and evidence guards. Scripted providers exercise the same path in tests. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) |
+| D17 | Offer scoped duplicate evidence before knowledge ingestion is available | Search all requests; infer duplicates from wording | **Implemented in Phase 2.** The gateway lists up to five recent requests for the current owner and organisation. Duplicate decisions need a real candidate and supporting evidence. Semantic discovery remains Phase 5 work. |

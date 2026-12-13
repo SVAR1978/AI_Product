@@ -60,3 +60,25 @@ td { border-top: 1px solid var(--line); }
   .workspace-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .workspace nav { flex-direction: row; padding: 0.5rem 1rem; border-right: 0; border-bottom: 1px solid var(--line); }
 }
+
+.intake { max-width: 70rem; overflow-wrap: anywhere; }
+.intake > a { display: inline-block; margin-bottom: 1rem; }
+.intake-card { display: grid; gap: 0.65rem; margin: 1rem 0 1.5rem; padding: 1rem; background: white; border: 1px solid var(--line); border-radius: 0.75rem; }
+.intake-card p, .intake-card h3 { margin: 0; }
+.intake-card label { font-weight: 600; }
+.intake-card button { justify-self: start; }
+.intake-card textarea { min-height: 6rem; width: 100%; padding: 0.65rem; border: 1px solid var(--line); border-radius: 0.45rem; resize: vertical; font: inherit; }
+.intake-card .check { font-weight: 400; }
+.request-list { padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 0.65rem; background: white; }
+.request-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.8rem 1rem; }
+.request-list li + li { border-top: 1px solid var(--line); }
+.request-list li span { flex-shrink: 0; color: var(--muted); font-size: 0.87rem; }
+.request-list.messages li { display: block; }
+.request-list.messages p { margin: 0.4rem 0 0; white-space: pre-wrap; }
+.request-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.5rem; }
+.source-links { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; }
+
+@media (max-width: 800px) {
+  .request-columns { grid-template-columns: minmax(0, 1fr); }
+  .request-list li { flex-direction: column; gap: 0.3rem; }
+}

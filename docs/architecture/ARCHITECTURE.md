@@ -2,7 +2,7 @@
 
 ## Component design
 
-The diagram shows the target architecture. Phase 1 runs the browser app, Express API, private sandbox service, PostgreSQL and Redis. The API stores sessions and resolves live role membership through PostgreSQL. Redis enforces a shared sign-in budget. The workflow worker, orchestrator, tools and model providers enter in later phases.
+The diagram shows the target architecture. Phase 2 runs the browser app, Express API, private sandbox service, PostgreSQL and Redis, plus a workflow worker with a central LangGraph.js graph. Redis enforces shared sign-in and intake budgets. The worker uses one configured OpenAI adapter through a provider interface. Requirement gathering and classification are active modules. The gateway registers one read-only related-request lookup. Embeddings, sandbox adapters and later workflow modules are planned.
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,7 @@ Filter by organisation, member visibility, verification status and effective ver
 
 ## Tool execution boundaries
 
-The central gateway is the sole entry point to registered tools, including calls initiated by model proposals, deterministic graph steps, API routes and background jobs. Every tool declares a Zod input/output schema, permission, read/write mode, timeout and approval requirement. Resource identifiers resolve through server-owned maps. Evidence is scoped to the current request and tenant. The gateway rechecks active membership and the actor's effective role. Background service principals use an explicit capability allowlist through the same gateway. A requester's report can trigger scoped synthetic sandbox reads and proposals. An engineer's approval is required to execute a candidate. Adapters are private to the registry.
+The central gateway is the sole entry point to registered tools, including calls initiated by model proposals, deterministic graph steps, API routes and background jobs. Every tool declares a Zod input/output schema, permission, read/write mode, timeout and approval requirement. Resource identifiers resolve through server-owned maps. Evidence is scoped to the current request and tenant. The gateway rechecks active membership and the actor's effective role. Phase 2 exposes `list_related_requests` only while classifying and only for the same organisation and owner. The table below covers tools planned for later phases. Adapters are private to the registry.
 
 | Tool group | Allowed inputs and outputs | Authority |
 | --- | --- | --- |

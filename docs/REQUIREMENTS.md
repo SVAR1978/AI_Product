@@ -8,7 +8,7 @@ The user's architecture decision requires central stateful orchestration, six fu
 
 ## Requirement traceability matrix
 
-Phase 0 planning is complete. Phase 1 implements the identity, database and service foundation. R10 covers the implemented organization and role checks, R11 covers the login and role-aware directory, and R13 covers local infrastructure, migrations, seed and test setup. The remaining acceptance evidence for those rows and the other runtime rows belongs to later phases. Numbered brief references refer to the user's pasted implementation brief.
+Phase 0 planning and Phase 1 foundation are complete. Phase 2 implements R01 and the classification history and reclassification portions of R02. It adds a scoped candidate lookup, while semantic retrieval remains part of R09. It also adds revision-checked jobs, the tool gateway, an intake workspace and workflow tests under R10–R13 and the initial orchestration and module coverage under R16. Live model evaluation and the remaining functional modules are tracked in subsequent phases. Numbered brief references refer to the user's pasted implementation brief.
 
 | ID | Source | MVP commitment | Acceptance evidence | Day |
 | --- | --- | --- | --- | --- |
