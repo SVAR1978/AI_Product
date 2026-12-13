@@ -57,6 +57,68 @@ describe('bounded graph routing', () => {
     expect(engine.generate).toHaveBeenCalledTimes(2);
   });
 
+  it('gives the provider field-level diagnostics for malformed structured output', async () => {
+    const generate = vi.fn<ModelProvider['generate']>()
+      .mockResolvedValueOnce({ output: { action: { type: 'ready', notes: ['not a structured note'], summary: null } } })
+      .mockResolvedValueOnce({ output: { action: { type: 'ready', notes: [], summary: null } } });
+    const handlers = services();
+    await expect(createOrchestrator({ name: 'test', generate })(context, handlers))
+      .resolves.toMatchObject({ status: 'CLASSIFYING' });
+    expect(generate.mock.calls[1]?.[0].instructions).toContain('action.notes.0 (invalid_type)');
+    expect(handlers.recordModelAttempt).toHaveBeenCalledWith(expect.objectContaining({
+      verdict: 'DECISION_SCHEMA_INVALID', validationDetails: 'action.notes.0 (invalid_type)',
+    }));
+  });
+
+  it('keeps repeated and unrelated tools out of the current decision schema', async () => {
+    const generate = vi.fn<ModelProvider['generate']>().mockResolvedValue({
+      output: { action: { type: 'classify', category: 'CONFIGURATION_OR_OPERATIONAL_ISSUE', confidence: 0.8,
+        rationale: 'The reported restriction may be configured.', evidenceIds: [sourceId], unresolvedSlots: [],
+        nextAction: 'Inspect the operating policy.', canonicalRequestId: null } },
+    });
+    await expect(createOrchestrator({ name: 'test', generate })({
+      ...context, phase: 'CLASSIFYING', toolAttempted: true, knowledge: { attempted: true, hits: [] },
+    }, services())).resolves.toMatchObject({ status: 'INVESTIGATING' });
+    const request = generate.mock.calls[0]?.[0];
+    const schema = JSON.stringify(request?.schema);
+    expect(schema).toContain('classify');
+    expect(schema).not.toContain('call_tool');
+    expect(schema).not.toContain('draft_product_prd');
+    expect(request?.instructions).toContain('No tools remain available');
+    generate.mockResolvedValue({ output: { action: {
+      type: 'ask', slot: 'workflow_owner', question: 'Who currently prepares the report?',
+      contradictionSourceIds: [], notes: [], summary: null,
+    } } });
+    await expect(createOrchestrator({ name: 'test', generate })({
+      ...context, phase: 'DRAFTING_PRD', product: { claims: [], approved: null, decisions: [] },
+    }, services())).resolves.toMatchObject({ status: 'AWAITING_INFORMATION' });
+    const productSchema = JSON.stringify(generate.mock.calls[1]?.[0].schema);
+    expect(productSchema).toContain('draft_product_prd');
+    expect(productSchema).not.toContain('flag_product_conflict');
+    const parsedProductSchema = JSON.parse(productSchema);
+    const draft = parsedProductSchema.properties.action.anyOf.find((action: { properties: { type: { enum: string[] } } }) =>
+      action.properties.type.enum.includes('draft_product_prd'));
+    expect(draft.properties.content.properties.evidenceIds.items.enum).toEqual([sourceId]);
+    expect(draft.properties.content.properties.successMetrics.items.properties.baseline.anyOf[0].properties.sourceId.enum)
+      .toEqual([sourceId]);
+  });
+
+  it('offers the missing inspections before offering a collection patch', async () => {
+    const generate = vi.fn<ModelProvider['generate']>().mockResolvedValue({
+      output: { action: { type: 'call_tool', name: 'read_collection_logs', input: { date: '2026-03-31' } } },
+    });
+    const handlers = services();
+    await expect(createOrchestrator({ name: 'test', generate })({
+      ...context, phase: 'INVESTIGATING',
+      engineering: { attemptedTools: ['reproduce_collection'], toolFailures: [], tests: [],
+        evidence: [{ id: sourceId, name: 'reproduce_collection', output: {} }] },
+    }, handlers)).resolves.toMatchObject({ kind: 'tool', name: 'read_collection_logs' });
+    const schema = JSON.stringify(generate.mock.calls[0]?.[0].schema);
+    expect(schema).toContain('read_collection_logs');
+    expect(schema).not.toContain('reproduce_collection');
+    expect(schema).not.toContain('propose_collection_patch');
+  });
+
   it('does not call the provider when waiting or when its budget is exhausted', async () => {
     const provider = { name: 'test', generate: vi.fn() };
     const run = createOrchestrator(provider);

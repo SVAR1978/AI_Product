@@ -14,10 +14,10 @@ export const productInstructions = [
   'Identify the underlying business problem, affected users and current workflow before committing to a solution. Compare alternative approaches.',
   'Ask one contextual question only when the answer would materially change the draft. Preserve facts and assumptions and reuse established slots.',
   'When two active statements conflict, propose flag_product_conflict with both IDs, the affected section and the reason. Do not pick a winner.',
-  'Otherwise draft_product_prd with a structured PRD. Cover every active claim ID. Cite source messages or claims for evidence.',
+  'Otherwise draft_product_prd with a structured PRD. Set content.coveredClaimIds to exactly the IDs in product.claims, with no duplicates. If that list is empty, use []. Put source message IDs and other provenance in content.evidenceIds instead.',
   'Carry forward approved requirements unless a recorded human decision changes them. Include explicit unresolved questions and assumptions.',
   'Use testable acceptance criteria and measurable success metrics. Supply null for unknown baseline or target. Quote a numeric value exactly from its linked source.',
-  'Use unique stable requirement and criteria keys. Reference only declared criteria and acyclic requirement dependencies.',
+  'Every requirement key, acceptance criterion key, acceptanceCriteriaKeys entry and dependencyKeys entry must be lowercase snake_case, such as export_report or filter_by_month. Start with a letter. Use only lowercase letters, digits and underscores. Refer to the exact declared keys and keep dependencies acyclic.',
   'Never claim human approval, create tickets or treat a draft as a decision.',
 ].join(' ');
 

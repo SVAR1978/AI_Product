@@ -235,6 +235,23 @@ describe('persistent request workflows', () => {
     await scopedWorker().tick();
   });
 
+  it('persists provider retry backoff and can resume in a fresh worker', async () => {
+    const data = (await submit('The exports page stopped loading while the worker was rate limited.').expect(202)).body.data;
+    const transient = scopedWorker({ name: 'rate-limit-test', async generate() {
+      throw new ProviderFailure('MODEL_UNAVAILABLE', true, 45_000);
+    } });
+    const before = Date.now();
+    expect(await transient.tick()).toBe(true);
+    const job = await db.agentJob.findFirstOrThrow({ where: { requestId: data.id, status: 'QUEUED' } });
+    expect(job.availableAt.getTime()).toBeGreaterThanOrEqual(before + 44_000);
+    const restarted = scopedWorker(scripted(ready).provider);
+    expect(await restarted.tick()).toBe(false);
+    await db.agentJob.update({ where: { id: job.id }, data: { availableAt: new Date(0) } });
+    expect(await restarted.tick()).toBe(true);
+    expect((await details(data.id).expect(200)).body.data.status).toBe('CLASSIFYING');
+    await scopedWorker().tick();
+  });
+
   it('bounds transient provider retries and records the failure', async () => {
     const data = (await submit('A report from a worker that may lose its provider connection.').expect(202)).body.data;
     const generate = vi.fn(async () => { throw new ProviderFailure('MODEL_UNAVAILABLE', true); });

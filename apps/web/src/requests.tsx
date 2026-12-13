@@ -159,7 +159,7 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
         {item.title}</Link>)}</nav>
       {data.lastFailure && <p className="error" role="alert">
         {data.lastFailure === 'MODEL_NOT_CONFIGURED' ? 'The worker needs a configured model provider. You can add information after setup.' :
-          data.lastFailure === 'MODEL_AUTH_FAILED' ? 'OpenAI rejected the worker credential. Update OPENAI_API_KEY and restart the worker before retrying.' :
+          data.lastFailure === 'MODEL_AUTH_FAILED' ? 'The model provider rejected the credential. Check the configured API key and model access, then restart the worker.' :
             data.failureReason ?? `Processing paused with code ${data.lastFailure}.`}
       </p>}
       {tab === 'conversation' && <>

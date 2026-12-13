@@ -92,6 +92,9 @@ export async function getEngineeringContext(tx: Prisma.TransactionClient, reques
     attemptedTools: entries.flatMap(row => typeof row.payload?.name === 'string' ? [row.payload.name] : []),
     evidence: entries.flatMap(row => row.payload?.status === 'ok' && typeof row.payload.name === 'string'
       ? [{ id: row.id, name: row.payload.name, output: row.payload.output }] : []),
+    toolFailures: entries.flatMap(row => (row.payload?.status === 'failed' || row.payload?.status === 'denied') &&
+      typeof row.payload.name === 'string' && typeof row.payload.code === 'string'
+      ? [{ name: row.payload.name, status: row.payload.status, code: row.payload.code }] : []),
     tests: tests.map(row => ({ id: row.id, report: (row.payload as Prisma.JsonObject).report })),
   };
 }

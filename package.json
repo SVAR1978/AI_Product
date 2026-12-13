@@ -21,6 +21,7 @@
     "sandbox:reset": "node --env-file-if-exists=.env --import tsx apps/sandbox/src/reset.ts",
     "db:test:migrate": "node --env-file-if-exists=.env scripts/test-database.mjs",
     "test": "npm run build:packages && vitest run --exclude '**/*.integration.test.ts'",
+    "evaluate:live": "node --env-file-if-exists=.env --import tsx scripts/evaluate-phase7.mjs",
     "test:integration": "npm run build:packages && npm run db:test:migrate && node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --no-file-parallelism integration.test.ts"
   },
   "devDependencies": {

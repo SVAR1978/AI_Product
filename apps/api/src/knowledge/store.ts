@@ -69,7 +69,7 @@ export async function prepareKnowledgeIndex(db: PrismaClient, organisationId: st
       ORDER BY c.digest, c.id`;
     for (const row of cached) vectors.set(row.digest, row.embedding);
     const missing = [...new Map(chunks.filter(chunk => !vectors.has(chunk.digest)).map(chunk => [chunk.digest, chunk.content]))];
-    const result = await embeddingVectors(provider, missing.map(([, content]) => content));
+    const result = await embeddingVectors(provider, missing.map(([, content]) => content), { purpose: 'document' });
     for (const [index, [digest]] of missing.entries()) vectors.set(digest, result[index]!);
   }
   return { source, chunks, vectors, model: provider?.model };
@@ -110,7 +110,7 @@ export async function searchKnowledge(db: PrismaClient, organisationId: string, 
           AND (${query.kind}::text IS NULL OR v.kind::text = ${query.kind}) AND c."embeddingModel" = ${provider.model}
           AND c.embedding IS NOT NULL) AS exists`;
     if (indexed?.exists) {
-      const [vector] = await embeddingVectors(provider, [query.query]).catch(() => []);
+      const [vector] = await embeddingVectors(provider, [query.query], { purpose: 'query' }).catch(() => []);
       if (vector) {
         const rows = await db.$queryRaw<unknown[]>`
           SELECT c.id AS "chunkId", d.id AS "documentId", v.id AS "versionId", v.version, v.title, v.kind,

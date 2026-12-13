@@ -1,6 +1,6 @@
 import { classificationSchema, collectionRule, dateInput, emptyInput, knowledgeQuery, prdContent, productSections } from '@agent/contracts';
 import { z } from 'zod';
-import { callInput } from './tools.js';
+import { callInput, proposalToolInputs, type ProposalTool } from './tools.js';
 
 const slot = z.string().min(2).max(55).regex(/^[a-z][a-z0-9_]*$/);
 const note = z.strictObject({
@@ -50,7 +50,7 @@ export type Decision = z.infer<typeof decisionEnvelope>['action'];
 export type IntakeNote = z.infer<typeof note>;
 
 // Provider schemas use a portable subset. Local validation retains length, format and range rules.
-export function decisionJsonSchema() {
+export function decisionJsonSchema(allowed?: readonly Decision['type'][], tools?: readonly ProposalTool[], prdSources: readonly string[] = []) {
   const constraintKeys = new Set(['$schema', 'format', 'minLength', 'maxLength', 'minItems', 'maxItems', 'minimum', 'maximum', 'pattern']);
   function portable(value: unknown): unknown {
     if (Array.isArray(value)) return value.map(portable);
@@ -61,5 +61,31 @@ export function decisionJsonSchema() {
       return [[key === 'oneOf' ? 'anyOf' : key, portable(child)]];
     }));
   }
-  return portable(z.toJSONSchema(decisionEnvelope));
+  if (!allowed) return portable(z.toJSONSchema(decisionEnvelope));
+  const authoredSource = prdSources.length > 0 && prdSources.length <= 20 ? z.enum(prdSources) : undefined;
+  const choices: z.ZodType[] = decisionEnvelope.shape.action.options.filter(choice => allowed.includes(choice.shape.type.value)
+    && (choice.shape.type.value !== 'call_tool' || !tools)
+    && (choice.shape.type.value !== 'draft_product_prd' || !authoredSource));
+  if (authoredSource && allowed.includes('draft_product_prd')) {
+    const metric = prdContent.shape.successMetrics.element;
+    const citedValue = metric.shape.baseline.unwrap().extend({ sourceId: authoredSource }).nullable();
+    choices.push(z.strictObject({ type: z.literal('draft_product_prd'), content: prdContent.extend({
+      evidenceIds: z.array(authoredSource),
+      successMetrics: z.array(metric.extend({ baseline: citedValue, target: citedValue })),
+    }) }));
+  }
+  for (const name of tools ?? []) {
+    choices.push(z.strictObject({ type: z.literal('call_tool'), name: z.literal(name), input: proposalToolInputs[name] }));
+  }
+  return portable(z.toJSONSchema(z.strictObject({ action: choices.length === 1 ? choices[0]! : z.union(choices) })));
+}
+
+export function decisionValidationDetails(output: unknown) {
+  const action = z.object({ action: z.object({ type: z.string() }) }).safeParse(output);
+  if (!action.success) return 'The response must contain an action object with a supported type.';
+  const choice = decisionEnvelope.shape.action.options.find(option => option.shape.type.value === action.data.action.type);
+  if (!choice) return 'The action type must be one of the types allowed in this workflow phase.';
+  const parsed = z.strictObject({ action: choice }).safeParse(output);
+  return parsed.success ? '' : parsed.error.issues.slice(0, 5).map(issue =>
+    `${issue.path.join('.') || 'response'} (${issue.code})`).join(', ');
 }

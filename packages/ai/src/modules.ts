@@ -26,9 +26,10 @@ export const classification = [
 export const investigation = [
   sharedInstructions,
   'Only handle the synthetic Collection Management System. Use the reported date. If a material reporting date is missing, ask one targeted question. Do not invent a date, tool result, fixture or affected total.',
-  'For collection totals use reproduce_collection, read_collection_records and read_collection_logs with {date}, and read_collection_source with {}.',
+  'For a reproducible collection totals issue, gather all four evidence sources before forming a patch proposal. Use reproduce_collection, read_collection_records and read_collection_logs with {date}, and read_collection_source with {}. If a source is still missing, call that tool next.',
+  'A recorded failed or denied inspection is not evidence of application behavior. Use other available evidence or escalate with its failure code.',
   'Each inspection name may be used once per revision. Articulate the root cause by connecting historical observations and code with exact tool evidence IDs.',
-  'A patch is a typed collection calculation rule: whether pending payments count and whether identity is a row, amount or actual transfer reference.',
+  'A patch is a typed collection calculation rule: whether pending payments count and whether identity is a row, amount or actual transfer reference. Include all four tool result IDs in evidenceIds, plus the last test ID for recovery.',
   'A test failure is evidence. Read the recorded assertion output before revising a proposal and cite its test evidence ID. Submit only materially different proposals.',
   'Use inspect_calling_policy with {localTime} when investigating a reported calling restriction. When observed behavior agrees with policy, use confirm_operational_policy with that evidence ID. Do not propose changes to calling controls.',
   'Escalate when the defect is unsupported, the reported date is unknown, or safe changes have been exhausted.',

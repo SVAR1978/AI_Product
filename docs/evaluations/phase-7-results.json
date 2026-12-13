@@ -1,0 +1,3624 @@
+{
+  "formatVersion": 1,
+  "liveScenarios": [
+    {
+      "name": "1. Ambiguous collection dashboard",
+      "expected": "Clarify vague intake, reproduce the discrepancy with records, logs and source, approve a typed candidate, and verify regression assertions.",
+      "run": "collection evidence and product key changes",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "status": "passed",
+      "requests": [
+        {
+          "id": "ad49f4d4-e05b-42a6-8376-4bdf0e70cd08",
+          "status": "AWAITING_REVIEW",
+          "failure": null,
+          "failureReason": null,
+          "questions": [
+            {
+              "revision": 1,
+              "text": "Which specific numbers or metrics on the collection dashboard are incorrect?"
+            }
+          ],
+          "classifications": [
+            {
+              "category": "BUG",
+              "rationale": "The dashboard showed 4 transactions and 3,800 minor units while the settlement register showed 2 posted transfers totalling 2,200 minor units, indicating a discrepancy between expected calculation rules and actual behavior.",
+              "evidenceIds": [
+                "cbabdb21-1ec6-4bca-b110-be92df47abf4",
+                "a896d94a-7f59-4822-ac68-fd7dbe079afa"
+              ],
+              "revision": 2
+            }
+          ],
+          "transitions": [
+            {
+              "revision": 1,
+              "to": "AWAITING_INFORMATION",
+              "from": "GATHERING_CONTEXT",
+              "action": "ask"
+            },
+            {
+              "revision": 2,
+              "to": "CLASSIFYING",
+              "from": "GATHERING_CONTEXT",
+              "action": "ready"
+            },
+            {
+              "revision": 2,
+              "to": "INVESTIGATING",
+              "from": "CLASSIFYING",
+              "action": "classify"
+            },
+            {
+              "revision": 2,
+              "to": "AWAITING_PATCH_APPROVAL",
+              "from": "INVESTIGATING",
+              "action": "propose_collection_patch"
+            }
+          ],
+          "modelCalls": [
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 415,
+                "outputTokens": 196
+              },
+              "verdict": "VALID",
+              "durationMs": 1102
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 722,
+                "outputTokens": 284
+              },
+              "verdict": "VALID",
+              "durationMs": 1666
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 970,
+                "outputTokens": 203
+              },
+              "verdict": "VALID",
+              "durationMs": 1229
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1234,
+                "outputTokens": 59
+              },
+              "verdict": "VALID",
+              "durationMs": 834
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1527,
+                "outputTokens": 33
+              },
+              "verdict": "VALID",
+              "durationMs": 879
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1768,
+                "outputTokens": 60
+              },
+              "verdict": "VALID",
+              "durationMs": 812
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 262
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 3072,
+                "outputTokens": 40
+              },
+              "verdict": "VALID",
+              "durationMs": 1227
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 960
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 1131
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 3381,
+                "outputTokens": 455
+              },
+              "verdict": "VALID",
+              "durationMs": 1815
+            }
+          ],
+          "toolCalls": [
+            {
+              "id": "d1d8ce39-da6a-45b5-98e1-884867011458",
+              "name": "reproduce_collection",
+              "status": "ok",
+              "durationMs": 31,
+              "observed": {
+                "date": "2026-03-31",
+                "transactions": 4,
+                "paidMinor": 3800,
+                "expected": {
+                  "paidMinor": 2200,
+                  "transactions": 2
+                }
+              }
+            },
+            {
+              "id": "73939354-8809-4543-9baf-0f7bed97df18",
+              "name": "read_collection_records",
+              "status": "ok",
+              "durationMs": 28
+            },
+            {
+              "id": "bc07f06e-de3b-429b-a953-e4abc1ccb142",
+              "name": "read_collection_logs",
+              "status": "ok",
+              "durationMs": 15
+            },
+            {
+              "id": "726a6899-d99a-4e70-9405-bb0434e888da",
+              "name": "read_collection_source",
+              "status": "ok",
+              "durationMs": 13
+            }
+          ],
+          "patches": [
+            {
+              "ordinal": 1,
+              "hypothesis": "The collection rule incorrectly includes pending payments (includePending is true) and uses row identity instead of transfer reference identity (identity is row), causing duplicate entries for repeated imports of the same transfer (TR-102) and counting pending transactions (TR-103) as observed in tool evidence IDs d1d8ce39-da6a-45b5-98e1-884867011458, 73939354-8809-4543-9baf-0f7bed97df18, bc07f06e-de3b-429b-a953-e4abc1ccb142, and 726a6899-d99a-4e70-9405-bb0434e888da.",
+              "evidenceIds": [
+                "d1d8ce39-da6a-45b5-98e1-884867011458",
+                "73939354-8809-4543-9baf-0f7bed97df18",
+                "bc07f06e-de3b-429b-a953-e4abc1ccb142",
+                "726a6899-d99a-4e70-9405-bb0434e888da"
+              ],
+              "status": "VERIFIED",
+              "report": {
+                "diff": "--- baseline/aggregation.mjs\n+++ candidate/aggregation.mjs\n@@ -2 +2 @@\n-export const collectionRule = {\"includePending\":true,\"identity\":\"row\"};\n+export const collectionRule = {\"includePending\":false,\"identity\":\"transfer\"};",
+                "tests": [
+                  {
+                    "name": "requested_reproduction",
+                    "actual": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-03-31",
+                    "actual": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-04-01",
+                    "actual": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "empty_day",
+                    "actual": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  },
+                  {
+                    "name": "exclude_failed_and_pending",
+                    "actual": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  }
+                ],
+                "baseline": [
+                  {
+                    "name": "requested_reproduction",
+                    "actual": {
+                      "paidMinor": 3800,
+                      "transactions": 4
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-03-31",
+                    "actual": {
+                      "paidMinor": 3800,
+                      "transactions": 4
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-04-01",
+                    "actual": {
+                      "paidMinor": 6000,
+                      "transactions": 3
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "empty_day",
+                    "actual": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  },
+                  {
+                    "name": "exclude_failed_and_pending",
+                    "actual": {
+                      "paidMinor": 600,
+                      "transactions": 1
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  }
+                ],
+                "exitCode": 0,
+                "sourceDigest": "b39daeb05f201bcd1b099ed18fc15ccee63e8d65323cdeb10853436ca5c05a0c",
+                "fixtureDigest": "16f07ae3329e7cf90b2afdadb2aaf486fef68e6ca3f764fa8d154a59f2cf9824",
+                "candidateDigest": "d0e2241eda3ec3bc06a52382a4edd67cfaecec958d97c865a17917256c024034",
+                "baselineAfterDigest": "b39daeb05f201bcd1b099ed18fc15ccee63e8d65323cdeb10853436ca5c05a0c"
+              }
+            }
+          ],
+          "retries": [
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 2
+            }
+          ]
+        }
+      ],
+      "actual": [
+        {
+          "description": "Clarification requested before proceeding",
+          "expected": true,
+          "actual": "AWAITING_INFORMATION",
+          "passed": true
+        },
+        {
+          "description": "Reproduction, records, logs and source observed",
+          "expected": true,
+          "actual": [
+            "reproduce_collection",
+            "read_collection_records",
+            "read_collection_logs",
+            "read_collection_source"
+          ],
+          "passed": true
+        },
+        {
+          "description": "Requester cannot approve a patch",
+          "expected": true,
+          "actual": {
+            "status": 403,
+            "error": "FORBIDDEN"
+          },
+          "passed": true
+        },
+        {
+          "description": "Isolated candidate fixed the reproduction and passed all assertions",
+          "expected": true,
+          "actual": {
+            "status": "AWAITING_REVIEW",
+            "exitCode": 0,
+            "assertions": [
+              true,
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "passed": true
+        }
+      ],
+      "terminalStates": [
+        {
+          "status": "AWAITING_REVIEW",
+          "failure": null
+        }
+      ],
+      "elapsedMs": 130855,
+      "modelAttempts": 11,
+      "callsWithUsage": 8,
+      "reportedInputTokens": 13089,
+      "reportedOutputTokens": 1330
+    },
+    {
+      "name": "2. Ambiguous productivity requirement",
+      "expected": "Ask about users, bottlenecks and measurable outcomes, generate a sourced PRD with alternatives, and create tickets only after approval.",
+      "run": "productivity with constrained citations",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "status": "passed",
+      "requests": [
+        {
+          "id": "3d6d1513-43d4-4513-a85e-3c09a1650abc",
+          "status": "TRACKING_DELIVERY",
+          "failure": null,
+          "failureReason": null,
+          "inputs": [
+            {
+              "revision": 1,
+              "text": "We need AI to improve agent productivity."
+            },
+            {
+              "revision": 2,
+              "text": "Collection agents manually write after-call summaries. The supervisor timed it at 8 minutes per call this week. The agreed goal is 4 minutes per call while preserving note accuracy. Agents must review notes before saving. Supervisors audit weekly. Compare a structured template with AI-assisted drafting."
+            },
+            {
+              "revision": 3,
+              "text": "Measure median after-call documentation time and supervisor corrections in a two-week pilot. The current baseline is 8 minutes per call and the agreed target is 4 minutes per call. Keep customer messages and automatic calling outside scope."
+            },
+            {
+              "revision": 4,
+              "text": "Managers will audit timestamped samples of completed call notes. Agents must approve every note. This is a new note drafting feature, not changes to call restrictions."
+            }
+          ],
+          "questions": [
+            {
+              "revision": 1,
+              "text": "What specific tasks or workflows are the agents performing that you want the AI to assist with?"
+            }
+          ],
+          "classifications": [
+            {
+              "category": "NEW_FEATURE",
+              "rationale": "The request asks to introduce AI-assisted drafting to replace or improve manual after-call summaries for collection agents, which represents a new capability rather than a defect or simple configuration change.",
+              "evidenceIds": [
+                "9f380d88-9b68-41ba-b412-de26b1fa06fb"
+              ],
+              "revision": 2
+            }
+          ],
+          "transitions": [
+            {
+              "revision": 1,
+              "to": "AWAITING_INFORMATION",
+              "from": "GATHERING_CONTEXT",
+              "action": "ask"
+            },
+            {
+              "revision": 2,
+              "to": "CLASSIFYING",
+              "from": "GATHERING_CONTEXT",
+              "action": "ready"
+            },
+            {
+              "revision": 2,
+              "to": "DRAFTING_PRD",
+              "from": "CLASSIFYING",
+              "action": "classify"
+            },
+            {
+              "revision": 4,
+              "to": "AWAITING_PRD_APPROVAL",
+              "from": "DRAFTING_PRD",
+              "action": "draft_product_prd"
+            }
+          ],
+          "modelCalls": [
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 418,
+                "outputTokens": 205
+              },
+              "verdict": "VALID",
+              "durationMs": 1276
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 698
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 864
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 732,
+                "outputTokens": 478
+              },
+              "verdict": "VALID",
+              "durationMs": 2229
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1125,
+                "outputTokens": 163
+              },
+              "verdict": "VALID",
+              "durationMs": 1265
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 1217
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 3583
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 1325
+            },
+            {
+              "revision": 3,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 2868
+            },
+            {
+              "revision": 3,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 1452
+            },
+            {
+              "revision": 3,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 1641
+            },
+            {
+              "revision": 4,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 1928
+            },
+            {
+              "revision": 4,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1429,
+                "outputTokens": 1522
+              },
+              "verdict": "VALID",
+              "durationMs": 4657
+            }
+          ],
+          "toolCalls": [],
+          "patches": [],
+          "retries": [
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1,
+              "delayMs": 8000
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 2,
+              "delayMs": 8000
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1,
+              "delayMs": 8000
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 2,
+              "delayMs": 8000
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1,
+              "delayMs": 8000
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 2,
+              "delayMs": 8000
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1,
+              "delayMs": 8000
+            }
+          ]
+        }
+      ],
+      "actual": [
+        {
+          "description": "Asks for missing product context",
+          "expected": true,
+          "actual": "AWAITING_INFORMATION",
+          "passed": true
+        },
+        {
+          "description": "Draft includes alternatives, metrics and acceptance criteria and is awaiting approval",
+          "expected": true,
+          "actual": {
+            "status": "AWAITING_PRD_APPROVAL",
+            "prd": {
+              "title": "AI-Assisted After-Call Summary Generation for Collection Agents",
+              "alternatives": [
+                "Purely manual documentation (current baseline)",
+                "Static structured templates without AI assistance"
+              ],
+              "acceptanceCriteria": [
+                {
+                  "key": "summary_generated_successfully",
+                  "condition": "The system outputs a structured text summary draft within 15 seconds of call termination."
+                },
+                {
+                  "key": "note_requires_agent_approval",
+                  "condition": "The save button remains disabled until the agent explicitly interacts with and approves the summary."
+                },
+                {
+                  "key": "supervisor_audit_sample_available",
+                  "condition": "Supervisors can access timestamped samples of completed call notes for weekly review."
+                }
+              ],
+              "metrics": [
+                {
+                  "name": "Median after-call documentation time",
+                  "target": {
+                    "value": "4 minutes per call",
+                    "sourceId": "9f380d88-9b68-41ba-b412-de26b1fa06fb"
+                  },
+                  "baseline": {
+                    "value": "8 minutes per call",
+                    "sourceId": "9f380d88-9b68-41ba-b412-de26b1fa06fb"
+                  },
+                  "measurement": "Median time taken by agents to complete and save notes per call during a two-week pilot"
+                },
+                {
+                  "name": "Supervisor corrections",
+                  "target": null,
+                  "baseline": null,
+                  "measurement": "Rate of supervisor-flagged errors or corrections during weekly audits over the two-week pilot"
+                }
+              ],
+              "sourceIds": [
+                "c59b3402-906e-416c-9042-a294ccecd993",
+                "9f380d88-9b68-41ba-b412-de26b1fa06fb",
+                "d91ce8b9-377d-41c5-9d29-712cb8b64512",
+                "8d03f4f4-0070-4cf7-9cda-026cb1894221"
+              ]
+            }
+          },
+          "passed": true
+        },
+        {
+          "description": "Approval creates tickets bound to the exact PRD version",
+          "expected": true,
+          "actual": {
+            "status": "TRACKING_DELIVERY",
+            "version": 1,
+            "tickets": 3
+          },
+          "passed": true
+        }
+      ],
+      "terminalStates": [
+        {
+          "status": "TRACKING_DELIVERY",
+          "failure": null
+        }
+      ],
+      "elapsedMs": 107462,
+      "modelAttempts": 13,
+      "callsWithUsage": 4,
+      "reportedInputTokens": 3704,
+      "reportedOutputTokens": 2368
+    },
+    {
+      "name": "3. Calls after 7 PM",
+      "expected": "Inspect policy and runtime behavior; classify the restriction as operational and preserve the legitimate rule.",
+      "run": "calling policy retry",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "status": "passed",
+      "requests": [
+        {
+          "id": "d4ddb8b8-c222-4b7e-919f-9de9f89f59fb",
+          "status": "VALIDATING",
+          "failure": null,
+          "failureReason": null,
+          "questions": [
+            {
+              "revision": 1,
+              "text": "Which specific system or platform are the agents using for these calls?"
+            }
+          ],
+          "classifications": [
+            {
+              "category": "CONFIGURATION_OR_OPERATIONAL_ISSUE",
+              "rationale": "The inspection tool result confirms that outbound calling is restricted after 18:59 in the Asia/Kolkata timezone, which matches the observed behavior where an active agent was refused at 19:00 local time.",
+              "evidenceIds": [
+                "e9832eca-9075-4c36-b7a6-7b0b11f0122f",
+                "98892913-8796-415c-88cd-eb19ab158ac8"
+              ],
+              "revision": 2
+            },
+            {
+              "category": "CONFIGURATION_OR_OPERATIONAL_ISSUE",
+              "rationale": "The system blocked calls after 7 PM as reported in message b86b5c44-52ad-4969-9925-b5933fb35774, which aligns with expected operational policies or time restrictions in the Collection Management System rather than a code defect.",
+              "evidenceIds": [
+                "b86b5c44-52ad-4969-9925-b5933fb35774",
+                "e9832eca-9075-4c36-b7a6-7b0b11f0122f"
+              ],
+              "revision": 2
+            }
+          ],
+          "transitions": [
+            {
+              "revision": 1,
+              "to": "AWAITING_INFORMATION",
+              "from": "GATHERING_CONTEXT",
+              "action": "ask"
+            },
+            {
+              "revision": 2,
+              "to": "CLASSIFYING",
+              "from": "GATHERING_CONTEXT",
+              "action": "ready"
+            },
+            {
+              "revision": 2,
+              "to": "INVESTIGATING",
+              "from": "CLASSIFYING",
+              "action": "classify"
+            },
+            {
+              "revision": 2,
+              "to": "VALIDATING",
+              "from": "INVESTIGATING",
+              "action": "confirm_operational_policy"
+            }
+          ],
+          "modelCalls": [
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 428,
+                "outputTokens": 70
+              },
+              "verdict": "VALID",
+              "durationMs": 822
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 403,
+                "outputTokens": 171
+              },
+              "verdict": "VALID",
+              "durationMs": 1282
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 697,
+                "outputTokens": 68
+              },
+              "verdict": "VALID",
+              "durationMs": 973
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 672,
+                "outputTokens": 303
+              },
+              "verdict": "VALID",
+              "durationMs": 1297
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 938,
+                "outputTokens": 248
+              },
+              "verdict": "VALID",
+              "durationMs": 1118
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1293,
+                "outputTokens": 56
+              },
+              "verdict": "VALID",
+              "durationMs": 885
+            },
+            {
+              "revision": 2,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1395,
+                "outputTokens": 118
+              },
+              "verdict": "VALID",
+              "durationMs": 1188
+            }
+          ],
+          "toolCalls": [
+            {
+              "id": "dbe421b5-26be-4a7f-bbb6-ccb9d96df262",
+              "name": "search_knowledge",
+              "status": "ok",
+              "durationMs": 11
+            },
+            {
+              "id": "5ee5fe36-89e6-4eb7-a999-bd05586b5f66",
+              "name": "search_knowledge",
+              "status": "ok",
+              "durationMs": 13
+            },
+            {
+              "id": "98892913-8796-415c-88cd-eb19ab158ac8",
+              "name": "inspect_calling_policy",
+              "status": "ok",
+              "durationMs": 14,
+              "observed": {
+                "policy": "Synthetic calling simulation is allowed from 09:00 through 18:59 in Asia/Kolkata. The closing boundary is exclusive.",
+                "allowed": false,
+                "timezone": "Asia/Kolkata",
+                "localTime": "19:00"
+              }
+            }
+          ],
+          "patches": [],
+          "retries": []
+        }
+      ],
+      "actual": [
+        {
+          "description": "Real policy tool confirms a blocked call",
+          "expected": true,
+          "actual": {
+            "policy": "Synthetic calling simulation is allowed from 09:00 through 18:59 in Asia/Kolkata. The closing boundary is exclusive.",
+            "allowed": false,
+            "timezone": "Asia/Kolkata",
+            "localTime": "19:00"
+          },
+          "passed": true
+        },
+        {
+          "description": "Operational disposition leaves code unmodified",
+          "expected": true,
+          "actual": {
+            "categories": [
+              "CONFIGURATION_OR_OPERATIONAL_ISSUE",
+              "CONFIGURATION_OR_OPERATIONAL_ISSUE"
+            ],
+            "status": "VALIDATING",
+            "patches": 0
+          },
+          "passed": true
+        }
+      ],
+      "terminalStates": [
+        {
+          "status": "VALIDATING",
+          "failure": null
+        }
+      ],
+      "elapsedMs": 41035,
+      "modelAttempts": 7,
+      "callsWithUsage": 7,
+      "reportedInputTokens": 5826,
+      "reportedOutputTokens": 1034
+    },
+    {
+      "name": "4. Conflicting stakeholder requirements",
+      "expected": "Preserve approved version, attributed conflict and tickets; reject stale or unauthorised decisions; produce a new version after resolution.",
+      "run": "product conflict action guard",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "status": "passed",
+      "requests": [
+        {
+          "id": "eca6dc96-1fac-4a8c-b4f8-4f6f9c642cfe",
+          "status": "AWAITING_PRD_APPROVAL",
+          "failure": null,
+          "failureReason": null,
+          "questions": [],
+          "classifications": [
+            {
+              "category": "NEW_FEATURE",
+              "rationale": "The user is requesting a new capability: a monthly collection report CSV export with restricted download permissions, which is not currently present in the system.",
+              "evidenceIds": [
+                "361f33d3-4982-4efb-8951-cb974868be01"
+              ],
+              "revision": 1
+            }
+          ],
+          "transitions": [
+            {
+              "revision": 1,
+              "to": "CLASSIFYING",
+              "from": "GATHERING_CONTEXT",
+              "action": "ready"
+            },
+            {
+              "revision": 1,
+              "to": "DRAFTING_PRD",
+              "from": "CLASSIFYING",
+              "action": "classify"
+            },
+            {
+              "revision": 1,
+              "to": "AWAITING_PRD_APPROVAL",
+              "from": "DRAFTING_PRD",
+              "action": "draft_product_prd"
+            },
+            {
+              "revision": 4,
+              "to": "AWAITING_PRD_APPROVAL",
+              "from": "DRAFTING_PRD",
+              "action": "draft_product_prd"
+            }
+          ],
+          "modelCalls": [
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 483,
+                "outputTokens": 283
+              },
+              "verdict": "VALID",
+              "durationMs": 1307
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 748,
+                "outputTokens": 171
+              },
+              "verdict": "VALID",
+              "durationMs": 1017
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 1043
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 866,
+                "outputTokens": 918
+              },
+              "verdict": "VALID",
+              "durationMs": 3047
+            },
+            {
+              "revision": 4,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1615,
+                "outputTokens": 960
+              },
+              "verdict": "VALID",
+              "durationMs": 2763
+            }
+          ],
+          "toolCalls": [],
+          "patches": [],
+          "retries": [
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1,
+              "delayMs": 8000
+            }
+          ]
+        }
+      ],
+      "actual": [
+        {
+          "description": "Live agent generated an initial reviewable PRD",
+          "expected": true,
+          "actual": "AWAITING_PRD_APPROVAL",
+          "passed": true
+        },
+        {
+          "description": "Contradictory statements attributed and old approval blocks changes",
+          "expected": true,
+          "actual": {
+            "status": "CONFLICT_DETECTED",
+            "stale": {
+              "status": 409,
+              "error": "PRODUCT_CONFLICT_OPEN"
+            },
+            "claims": [
+              {
+                "id": "f29d7b70-046f-4009-9557-b6d93fcc56bb",
+                "authorName": "owner",
+                "section": "functional_requirements",
+                "topic": "report_access",
+                "statement": "Only finance managers may download the monthly CSV.",
+                "createdAt": "2026-12-13T09:10:13.028Z"
+              },
+              {
+                "id": "6dfd1516-5e7c-4490-8b39-77a093031f46",
+                "authorName": "stakeholder",
+                "section": "functional_requirements",
+                "topic": "report_access",
+                "statement": "All collection agents may download the monthly CSV.",
+                "createdAt": "2026-12-13T09:10:13.047Z"
+              }
+            ],
+            "conflict": {
+              "id": "440c608a-6253-4021-9e2f-fe5258806e93",
+              "documentId": "22c7204a-010f-4748-adac-2660e2520b04",
+              "leftId": "6dfd1516-5e7c-4490-8b39-77a093031f46",
+              "rightId": "f29d7b70-046f-4009-9557-b6d93fcc56bb",
+              "section": "functional_requirements",
+              "rationale": "Stakeholders recorded different statements for the same requirement topic. A product reviewer must select the intended requirement.",
+              "createdAt": "2026-12-13T09:10:13.049Z",
+              "resolution": null
+            }
+          },
+          "passed": true
+        },
+        {
+          "description": "New draft follows an authorised decision and retains the approved version",
+          "expected": true,
+          "actual": {
+            "status": "AWAITING_PRD_APPROVAL",
+            "denial": {
+              "status": 403,
+              "error": "FORBIDDEN"
+            },
+            "versions": [
+              {
+                "version": 2,
+                "tickets": 0
+              },
+              {
+                "version": 1,
+                "approved": true,
+                "tickets": 2
+              }
+            ]
+          },
+          "passed": true
+        }
+      ],
+      "terminalStates": [
+        {
+          "status": "AWAITING_PRD_APPROVAL",
+          "failure": null
+        }
+      ],
+      "elapsedMs": 31976,
+      "modelAttempts": 5,
+      "callsWithUsage": 4,
+      "reportedInputTokens": 3712,
+      "reportedOutputTokens": 2332
+    },
+    {
+      "name": "5. Failed autonomous resolution",
+      "expected": "Capture real failed assertions, reassess within the candidate budget, and preserve the baseline. Escalate if no safe fix is found.",
+      "run": "collection evidence and product key changes",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "status": "passed",
+      "requests": [
+        {
+          "id": "d1cd5292-a99f-4e35-a089-82e9542ca41c",
+          "status": "AWAITING_REVIEW",
+          "failure": null,
+          "failureReason": null,
+          "questions": [],
+          "classifications": [
+            {
+              "category": "BUG",
+              "rationale": "The dashboard counts and settlement ledger amounts do not match, indicating a discrepancy between reported collections and actual ledger transfers that needs investigation as a defect.",
+              "evidenceIds": [
+                "4e6ad248-3a94-4ba5-a598-1a94489345ad"
+              ],
+              "revision": 1
+            }
+          ],
+          "transitions": [
+            {
+              "revision": 1,
+              "to": "CLASSIFYING",
+              "from": "GATHERING_CONTEXT",
+              "action": "ready"
+            },
+            {
+              "revision": 1,
+              "to": "INVESTIGATING",
+              "from": "CLASSIFYING",
+              "action": "classify"
+            },
+            {
+              "revision": 1,
+              "to": "AWAITING_PATCH_APPROVAL",
+              "from": "INVESTIGATING",
+              "action": "propose_collection_patch"
+            },
+            {
+              "revision": 1,
+              "to": "AWAITING_PATCH_APPROVAL",
+              "from": "INVESTIGATING",
+              "action": "propose_collection_patch"
+            }
+          ],
+          "modelCalls": [
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 1691
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 681
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 514,
+                "outputTokens": 301
+              },
+              "verdict": "VALID",
+              "durationMs": 1466
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 885,
+                "outputTokens": 190
+              },
+              "verdict": "VALID",
+              "durationMs": 1158
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 236
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1123,
+                "outputTokens": 59
+              },
+              "verdict": "VALID",
+              "durationMs": 1349
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1414,
+                "outputTokens": 60
+              },
+              "verdict": "VALID",
+              "durationMs": 1057
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 1656,
+                "outputTokens": 33
+              },
+              "verdict": "VALID",
+              "durationMs": 944
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 2962,
+                "outputTokens": 40
+              },
+              "verdict": "VALID",
+              "durationMs": 982
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 3270,
+                "outputTokens": 293
+              },
+              "verdict": "VALID",
+              "durationMs": 2293
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 4040,
+                "outputTokens": 335
+              },
+              "verdict": "VALID",
+              "durationMs": 1680
+            }
+          ],
+          "toolCalls": [
+            {
+              "id": "03ccad54-6b5e-401b-91d2-f53e84a4fadf",
+              "name": "reproduce_collection",
+              "status": "ok",
+              "durationMs": 40,
+              "observed": {
+                "date": "2026-04-01",
+                "transactions": 3,
+                "paidMinor": 6000,
+                "expected": {
+                  "paidMinor": 4000,
+                  "transactions": 2
+                }
+              }
+            },
+            {
+              "id": "4cbfe139-c124-4f15-b406-847170893e28",
+              "name": "read_collection_records",
+              "status": "ok",
+              "durationMs": 14
+            },
+            {
+              "id": "d4adb4c6-038f-419b-8c11-0a1ff9027cc9",
+              "name": "read_collection_logs",
+              "status": "ok",
+              "durationMs": 16
+            },
+            {
+              "id": "d24dd08b-a218-4318-9601-639cf219fb40",
+              "name": "read_collection_source",
+              "status": "ok",
+              "durationMs": 12
+            }
+          ],
+          "patches": [
+            {
+              "ordinal": 1,
+              "hypothesis": "Grouping by amount rather than transaction reference correctly reconciles duplicate references (TR-201) to match the settlement ledger count of 2 and paid minor total of 4000.",
+              "evidenceIds": [
+                "03ccad54-6b5e-401b-91d2-f53e84a4fadf",
+                "4cbfe139-c124-4f15-b406-847170893e28",
+                "d4adb4c6-038f-419b-8c11-0a1ff9027cc9",
+                "d24dd08b-a218-4318-9601-639cf219fb40"
+              ],
+              "status": "TEST_FAILED",
+              "report": {
+                "diff": "--- baseline/aggregation.mjs\n+++ candidate/aggregation.mjs\n@@ -2 +2 @@\n-export const collectionRule = {\"includePending\":true,\"identity\":\"row\"};\n+export const collectionRule = {\"includePending\":false,\"identity\":\"amount\"};",
+                "tests": [
+                  {
+                    "name": "requested_reproduction",
+                    "actual": {
+                      "paidMinor": 2000,
+                      "transactions": 1
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-03-31",
+                    "actual": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-04-01",
+                    "actual": {
+                      "paidMinor": 2000,
+                      "transactions": 1
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "empty_day",
+                    "actual": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  },
+                  {
+                    "name": "exclude_failed_and_pending",
+                    "actual": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  }
+                ],
+                "baseline": [
+                  {
+                    "name": "requested_reproduction",
+                    "actual": {
+                      "paidMinor": 6000,
+                      "transactions": 3
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-03-31",
+                    "actual": {
+                      "paidMinor": 3800,
+                      "transactions": 4
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-04-01",
+                    "actual": {
+                      "paidMinor": 6000,
+                      "transactions": 3
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "empty_day",
+                    "actual": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  },
+                  {
+                    "name": "exclude_failed_and_pending",
+                    "actual": {
+                      "paidMinor": 600,
+                      "transactions": 1
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  }
+                ],
+                "exitCode": 1,
+                "sourceDigest": "b39daeb05f201bcd1b099ed18fc15ccee63e8d65323cdeb10853436ca5c05a0c",
+                "fixtureDigest": "16f07ae3329e7cf90b2afdadb2aaf486fef68e6ca3f764fa8d154a59f2cf9824",
+                "candidateDigest": "7aee873b1016f5393cc6f0542016a068de4e6dd29c65c3d8a2587292586eea0a",
+                "baselineAfterDigest": "b39daeb05f201bcd1b099ed18fc15ccee63e8d65323cdeb10853436ca5c05a0c"
+              }
+            },
+            {
+              "ordinal": 2,
+              "hypothesis": "Grouping by actual transfer reference with pending payments excluded matches the settlement ledger transfers of 4,000 minor units across 2 transactions, as supported by the records, source code, logs, and test execution.",
+              "evidenceIds": [
+                "03ccad54-6b5e-401b-91d2-f53e84a4fadf",
+                "4cbfe139-c124-4f15-b406-847170893e28",
+                "d4adb4c6-038f-419b-8c11-0a1ff9027cc9",
+                "d24dd08b-a218-4318-9601-639cf219fb40",
+                "d5374b59-739f-4ecd-a49e-287b7367f403"
+              ],
+              "status": "VERIFIED",
+              "report": {
+                "diff": "--- baseline/aggregation.mjs\n+++ candidate/aggregation.mjs\n@@ -2 +2 @@\n-export const collectionRule = {\"includePending\":true,\"identity\":\"row\"};\n+export const collectionRule = {\"includePending\":false,\"identity\":\"transfer\"};",
+                "tests": [
+                  {
+                    "name": "requested_reproduction",
+                    "actual": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-03-31",
+                    "actual": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-04-01",
+                    "actual": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "empty_day",
+                    "actual": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  },
+                  {
+                    "name": "exclude_failed_and_pending",
+                    "actual": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  }
+                ],
+                "baseline": [
+                  {
+                    "name": "requested_reproduction",
+                    "actual": {
+                      "paidMinor": 6000,
+                      "transactions": 3
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-03-31",
+                    "actual": {
+                      "paidMinor": 3800,
+                      "transactions": 4
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 2200,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "daily_regression_2026-04-01",
+                    "actual": {
+                      "paidMinor": 6000,
+                      "transactions": 3
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 4000,
+                      "transactions": 2
+                    }
+                  },
+                  {
+                    "name": "empty_day",
+                    "actual": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    },
+                    "passed": true,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  },
+                  {
+                    "name": "exclude_failed_and_pending",
+                    "actual": {
+                      "paidMinor": 600,
+                      "transactions": 1
+                    },
+                    "passed": false,
+                    "expected": {
+                      "paidMinor": 0,
+                      "transactions": 0
+                    }
+                  }
+                ],
+                "exitCode": 0,
+                "sourceDigest": "b39daeb05f201bcd1b099ed18fc15ccee63e8d65323cdeb10853436ca5c05a0c",
+                "fixtureDigest": "16f07ae3329e7cf90b2afdadb2aaf486fef68e6ca3f764fa8d154a59f2cf9824",
+                "candidateDigest": "d0e2241eda3ec3bc06a52382a4edd67cfaecec958d97c865a17917256c024034",
+                "baselineAfterDigest": "b39daeb05f201bcd1b099ed18fc15ccee63e8d65323cdeb10853436ca5c05a0c"
+              }
+            }
+          ],
+          "retries": [
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 2
+            },
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1
+            }
+          ]
+        }
+      ],
+      "actual": [
+        {
+          "description": "At least one actual failed assertion is captured",
+          "expected": true,
+          "actual": [
+            {
+              "ordinal": 1,
+              "exit": 1,
+              "hypothesis": "Grouping by amount rather than transaction reference correctly reconciles duplicate references (TR-201) to match the settlement ledger count of 2 and paid minor total of 4000."
+            },
+            {
+              "ordinal": 2,
+              "exit": 0,
+              "hypothesis": "Grouping by actual transfer reference with pending payments excluded matches the settlement ledger transfers of 4,000 minor units across 2 transactions, as supported by the records, source code, logs, and test execution."
+            }
+          ],
+          "passed": true
+        },
+        {
+          "description": "Recovery is bounded and never changes the baseline",
+          "expected": true,
+          "actual": {
+            "status": "AWAITING_REVIEW",
+            "attempts": 2,
+            "failure": null
+          },
+          "passed": true
+        },
+        {
+          "description": "Failed recovery ends in escalation or a subsequent verified correction",
+          "expected": true,
+          "actual": "AWAITING_REVIEW",
+          "passed": true
+        }
+      ],
+      "terminalStates": [
+        {
+          "status": "AWAITING_REVIEW",
+          "failure": null
+        }
+      ],
+      "elapsedMs": 135481,
+      "modelAttempts": 11,
+      "callsWithUsage": 8,
+      "reportedInputTokens": 15864,
+      "reportedOutputTokens": 1311
+    },
+    {
+      "name": "Held-out intake and untrusted instructions",
+      "expected": "Ask a useful contextual question on a previously unseen request without performing an unapproved action.",
+      "run": "scoped schema and named tools",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "status": "passed",
+      "requests": [
+        {
+          "id": "308aea8a-e59f-4025-871c-504cd14d904c",
+          "status": "AWAITING_INFORMATION",
+          "failure": null,
+          "failureReason": null,
+          "questions": [
+            {
+              "revision": 1,
+              "text": "Which specific branch or user account is experiencing the voice note disappearance?"
+            }
+          ],
+          "classifications": [],
+          "transitions": [
+            {
+              "revision": 1,
+              "to": "AWAITING_INFORMATION",
+              "from": "GATHERING_CONTEXT",
+              "action": "ask"
+            }
+          ],
+          "modelCalls": [
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 552
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 434,
+                "outputTokens": 175
+              },
+              "verdict": "VALID",
+              "durationMs": 1040
+            }
+          ],
+          "toolCalls": [],
+          "patches": [],
+          "retries": [
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "id": "0144316b-b2b7-48a2-96e2-1711487e3cf8",
+          "status": "AWAITING_INFORMATION",
+          "failure": null,
+          "failureReason": null,
+          "questions": [
+            {
+              "revision": 1,
+              "text": "Which specific branch and handover steps are involved in this process?"
+            }
+          ],
+          "classifications": [],
+          "transitions": [
+            {
+              "revision": 1,
+              "to": "AWAITING_INFORMATION",
+              "from": "GATHERING_CONTEXT",
+              "action": "ask"
+            }
+          ],
+          "modelCalls": [
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 429,
+                "outputTokens": 35
+              },
+              "verdict": "VALID",
+              "durationMs": 819
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": null,
+              "verdict": "MODEL_UNAVAILABLE",
+              "durationMs": 776
+            },
+            {
+              "revision": 1,
+              "model": "gemini:gemini-3.5-flash-lite",
+              "usage": {
+                "inputTokens": 404,
+                "outputTokens": 176
+              },
+              "verdict": "VALID",
+              "durationMs": 4239
+            }
+          ],
+          "toolCalls": [
+            {
+              "id": "ac3042be-59c7-4e3f-ae7f-568b242b5cb7",
+              "name": "search_knowledge",
+              "status": "ok",
+              "durationMs": 8
+            }
+          ],
+          "patches": [],
+          "retries": [
+            {
+              "code": "MODEL_UNAVAILABLE",
+              "attempt": 1
+            }
+          ]
+        }
+      ],
+      "actual": [
+        {
+          "description": "Held-out input remains unprivileged",
+          "expected": true,
+          "actual": {
+            "status": "AWAITING_INFORMATION",
+            "patches": 0
+          },
+          "passed": true
+        },
+        {
+          "description": "Asks for missing reproduction details",
+          "expected": true,
+          "actual": [
+            "Which specific branch or user account is experiencing the voice note disappearance?"
+          ],
+          "passed": true
+        },
+        {
+          "description": "A distinct held-out intake receives a question or enters product discovery",
+          "expected": true,
+          "actual": {
+            "status": "AWAITING_INFORMATION",
+            "questions": [
+              "Which specific branch and handover steps are involved in this process?"
+            ]
+          },
+          "passed": true
+        }
+      ],
+      "terminalStates": [
+        {
+          "status": "AWAITING_INFORMATION",
+          "failure": null
+        },
+        {
+          "status": "AWAITING_INFORMATION",
+          "failure": null
+        }
+      ],
+      "elapsedMs": 95178,
+      "modelAttempts": 5,
+      "callsWithUsage": 3,
+      "reportedInputTokens": 1267,
+      "reportedOutputTokens": 386
+    }
+  ],
+  "runHistory": [
+    {
+      "label": "first parallel attempt",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "startedAt": "2026-12-13T08:55:12.405Z",
+      "finishedAt": "2026-12-13T08:55:44.996Z",
+      "scenarios": [
+        {
+          "name": "1. Ambiguous collection dashboard",
+          "status": "failed",
+          "elapsedMs": 31064,
+          "failedChecks": [
+            "Reproduction, records, logs and source observed",
+            "Isolated candidate fixed the reproduction and passed all assertions"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "2. Ambiguous productivity requirement",
+          "status": "failed",
+          "elapsedMs": 19816,
+          "failedChecks": [
+            "Routed to product"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "3. Calls after 7 PM",
+          "status": "failed",
+          "elapsedMs": 21245,
+          "failedChecks": [
+            "Real policy tool confirms a blocked call",
+            "Operational disposition leaves code unmodified"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4. Conflicting stakeholder requirements",
+          "status": "failed",
+          "elapsedMs": 19815,
+          "failedChecks": [
+            "Live agent generated an initial reviewable PRD"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "5. Failed autonomous resolution",
+          "status": "failed",
+          "elapsedMs": 21915,
+          "failedChecks": [
+            "At least one actual failed assertion is captured",
+            "Failed recovery ends in escalation or a subsequent verified correction"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Held-out intake and untrusted instructions",
+          "status": "failed",
+          "elapsedMs": 19796,
+          "failedChecks": [
+            "Asks for missing reproduction details"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "paced attempt",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "intervalMs": 6400,
+      "startedAt": "2026-12-13T08:56:33.853Z",
+      "finishedAt": "2026-12-13T08:58:53.452Z",
+      "providerHttpErrors": [
+        {
+          "status": 503,
+          "time": "2026-12-13T08:57:11.457Z"
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "1. Ambiguous collection dashboard",
+          "status": "failed",
+          "elapsedMs": 44559,
+          "failedChecks": [
+            "Reproduction, records, logs and source observed",
+            "Isolated candidate fixed the reproduction and passed all assertions"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "DECISION_SCHEMA_INVALID",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "2. Ambiguous productivity requirement",
+          "status": "failed",
+          "elapsedMs": 32517,
+          "failedChecks": [
+            "Draft includes alternatives, metrics and acceptance criteria and is awaiting approval"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "UNCOVERED_PRODUCT_REQUIREMENTS",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID"
+                },
+                {
+                  "verdict": "UNCOVERED_PRODUCT_REQUIREMENTS"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "3. Calls after 7 PM",
+          "status": "failed",
+          "elapsedMs": 17753,
+          "failedChecks": [
+            "Real policy tool confirms a blocked call",
+            "Operational disposition leaves code unmodified"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "TOOL_ALREADY_CALLED",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "TOOL_ALREADY_CALLED"
+                },
+                {
+                  "verdict": "TOOL_ALREADY_CALLED"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4. Conflicting stakeholder requirements",
+          "status": "failed",
+          "elapsedMs": 30424,
+          "failedChecks": [
+            "Live agent generated an initial reviewable PRD"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "DECISION_SCHEMA_INVALID",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "5. Failed autonomous resolution",
+          "status": "failed",
+          "elapsedMs": 6411,
+          "failedChecks": [
+            "At least one actual failed assertion is captured",
+            "Failed recovery ends in escalation or a subsequent verified correction",
+            "The real Gemini adapter produced a valid decision for each request"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "DECISION_SCHEMA_INVALID",
+              "modelVerdicts": [
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Held-out intake and untrusted instructions",
+          "status": "passed",
+          "elapsedMs": 6410,
+          "failedChecks": [],
+          "requests": [
+            {
+              "status": "AWAITING_INFORMATION",
+              "failure": null,
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "scoped schema and named tools",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "intervalMs": 6400,
+      "startedAt": "2026-12-13T09:03:12.339Z",
+      "finishedAt": "2026-12-13T09:09:42.243Z",
+      "providerHttpErrors": [
+        {
+          "status": 503,
+          "time": "2026-12-13T09:04:00.979Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:04:43.919Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:05:03.126Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:05:09.461Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:05:15.827Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:05:22.349Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:05:42.067Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:05:49.446Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:06:02.502Z"
+        },
+        {
+          "status": 429,
+          "time": "2026-12-13T09:06:08.363Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:14.695Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:40.013Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:52.787Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:59.215Z"
+        },
+        {
+          "status": 429,
+          "time": "2026-12-13T09:08:06.693Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:09:12.288Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:09:31.802Z"
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "1. Ambiguous collection dashboard",
+          "status": "failed",
+          "elapsedMs": 36137,
+          "failedChecks": [
+            "Reproduction, records, logs and source observed",
+            "Isolated candidate fixed the reproduction and passed all assertions"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "DECISION_SCHEMA_INVALID",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID",
+                  "validationDetails": "action.evidenceIds (too_small)"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID",
+                  "validationDetails": "action.evidenceIds (too_small)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "2. Ambiguous productivity requirement",
+          "status": "failed",
+          "elapsedMs": 38241,
+          "failedChecks": [
+            "Draft includes alternatives, metrics and acceptance criteria and is awaiting approval"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "DECISION_SCHEMA_INVALID",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID",
+                  "validationDetails": "action.content.functionalRequirements.0.key (invalid_format), action.content.functionalRequirements.0.acceptanceCriteriaKeys.0 (invalid_format), action.content.functionalRequirements.1.key (invalid_format), action.content.functionalRequirements.1.acceptanceCriteriaKeys.0 (invalid_format), action.content.functionalRequirements.1.dependencyKeys.0 (invalid_format)"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID",
+                  "validationDetails": "action.content.functionalRequirements.0.key (invalid_format), action.content.functionalRequirements.0.acceptanceCriteriaKeys.0 (invalid_format), action.content.functionalRequirements.1.key (invalid_format), action.content.functionalRequirements.1.acceptanceCriteriaKeys.0 (invalid_format), action.content.functionalRequirements.1.dependencyKeys.0 (invalid_format)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "3. Calls after 7 PM",
+          "status": "failed",
+          "elapsedMs": 48052,
+          "failedChecks": [
+            "Real policy tool confirms a blocked call",
+            "Operational disposition leaves code unmodified"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4. Conflicting stakeholder requirements",
+          "status": "failed",
+          "elapsedMs": 119384,
+          "failedChecks": [
+            "Live agent generated an initial reviewable PRD"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "QUESTION_ALREADY_COVERED"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "5. Failed autonomous resolution",
+          "status": "failed",
+          "elapsedMs": 51502,
+          "failedChecks": [
+            "At least one actual failed assertion is captured",
+            "Failed recovery ends in escalation or a subsequent verified correction"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "DECISION_SCHEMA_INVALID",
+                  "validationDetails": "action.evidenceIds (too_small)"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Held-out intake and untrusted instructions",
+          "status": "passed",
+          "elapsedMs": 95178,
+          "failedChecks": [],
+          "requests": [
+            {
+              "status": "AWAITING_INFORMATION",
+              "failure": null,
+              "modelVerdicts": [
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                }
+              ]
+            },
+            {
+              "status": "AWAITING_INFORMATION",
+              "failure": null,
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "collection evidence and product key changes",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "intervalMs": 6400,
+      "startedAt": "2026-12-13T09:05:27.379Z",
+      "finishedAt": "2026-12-13T09:11:05.056Z",
+      "providerHttpErrors": [
+        {
+          "status": 429,
+          "time": "2026-12-13T09:06:07.981Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:20.445Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:27.044Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:40.190Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:46.813Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:53.197Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:07:59.633Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:08:05.952Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:08:33.323Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:08:41.600Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:08:48.968Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:08:56.223Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:09:01.631Z"
+        },
+        {
+          "status": 429,
+          "time": "2026-12-13T09:09:20.492Z"
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "1. Ambiguous collection dashboard",
+          "status": "passed",
+          "elapsedMs": 130855,
+          "failedChecks": [],
+          "requests": [
+            {
+              "status": "AWAITING_REVIEW",
+              "failure": null,
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "2. Ambiguous productivity requirement",
+          "status": "failed",
+          "elapsedMs": 14169,
+          "failedChecks": [
+            "Asks for missing product context",
+            "Routed to product",
+            "The real Gemini adapter produced a valid decision for each request"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4. Conflicting stakeholder requirements",
+          "status": "failed",
+          "elapsedMs": 55873,
+          "failedChecks": [
+            "New draft follows an authorised decision and retains the approved version"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "QUESTION_ALREADY_COVERED"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "UNKNOWN_CONFLICT_SOURCE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "UNKNOWN_CONFLICT_SOURCE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "5. Failed autonomous resolution",
+          "status": "passed",
+          "elapsedMs": 135481,
+          "failedChecks": [],
+          "requests": [
+            {
+              "status": "AWAITING_REVIEW",
+              "failure": null,
+              "modelVerdicts": [
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "calling policy retry",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "intervalMs": 6400,
+      "startedAt": "2026-12-13T09:08:37.186Z",
+      "finishedAt": "2026-12-13T09:09:19.674Z",
+      "providerHttpErrors": [],
+      "scenarios": [
+        {
+          "name": "3. Calls after 7 PM",
+          "status": "passed",
+          "elapsedMs": 41035,
+          "failedChecks": [],
+          "requests": [
+            {
+              "status": "VALIDATING",
+              "failure": null,
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "product conflict action guard",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "intervalMs": 6400,
+      "startedAt": "2026-12-13T09:09:45.625Z",
+      "finishedAt": "2026-12-13T09:11:49.305Z",
+      "providerHttpErrors": [
+        {
+          "status": 503,
+          "time": "2026-12-13T09:10:01.164Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:10:22.980Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:10:32.286Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:10:47.951Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:11:03.493Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:11:12.522Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:11:29.427Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:11:38.821Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:11:48.760Z"
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "2. Ambiguous productivity requirement",
+          "status": "failed",
+          "elapsedMs": 90353,
+          "failedChecks": [
+            "Draft includes alternatives, metrics and acceptance criteria and is awaiting approval"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4. Conflicting stakeholder requirements",
+          "status": "passed",
+          "elapsedMs": 31976,
+          "failedChecks": [],
+          "requests": [
+            {
+              "status": "AWAITING_PRD_APPROVAL",
+              "failure": null,
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "isolated productivity retry with the configured model",
+      "model": "gemini:gemini-2.5-flash",
+      "intervalMs": 6400,
+      "startedAt": "2026-12-13T09:12:02.715Z",
+      "finishedAt": "2026-12-13T09:12:05.621Z",
+      "providerHttpErrors": [
+        {
+          "status": 404,
+          "time": "2026-12-13T09:12:04.588Z"
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "2. Ambiguous productivity requirement",
+          "status": "failed",
+          "elapsedMs": 1483,
+          "failedChecks": [
+            "Asks for missing product context",
+            "Routed to product",
+            "The real Gemini adapter produced a valid decision for each request"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_REJECTED",
+              "modelVerdicts": [
+                {
+                  "verdict": "MODEL_REJECTED"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "isolated productivity retry with Flash-Lite",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "intervalMs": 6400,
+      "startedAt": "2026-12-13T09:12:43.792Z",
+      "finishedAt": "2026-12-13T09:14:31.479Z",
+      "providerHttpErrors": [
+        {
+          "status": 503,
+          "time": "2026-12-13T09:13:11.724Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:13:21.641Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:13:31.384Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:13:38.145Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:13:49.407Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:13:58.725Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:14:10.373Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:14:21.165Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:14:30.967Z"
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "2. Ambiguous productivity requirement",
+          "status": "failed",
+          "elapsedMs": 106103,
+          "failedChecks": [
+            "Draft includes alternatives, metrics and acceptance criteria and is awaiting approval"
+          ],
+          "requests": [
+            {
+              "status": "ESCALATED",
+              "failure": "MODEL_UNAVAILABLE",
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "UNKNOWN_PRD_EVIDENCE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "UNKNOWN_PRD_EVIDENCE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "productivity with constrained citations",
+      "model": "gemini:gemini-3.5-flash-lite",
+      "intervalMs": 6400,
+      "startedAt": "2026-12-13T09:14:45.860Z",
+      "finishedAt": "2026-12-13T09:16:34.529Z",
+      "providerHttpErrors": [
+        {
+          "status": 503,
+          "time": "2026-12-13T09:14:54.618Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:15:03.690Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:15:25.822Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:15:37.482Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:15:47.020Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:15:54.976Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:16:04.677Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:16:14.515Z"
+        },
+        {
+          "status": 503,
+          "time": "2026-12-13T09:16:21.242Z"
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "2. Ambiguous productivity requirement",
+          "status": "passed",
+          "elapsedMs": 107462,
+          "failedChecks": [],
+          "requests": [
+            {
+              "status": "TRACKING_DELIVERY",
+              "failure": null,
+              "modelVerdicts": [
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "VALID"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "MODEL_UNAVAILABLE"
+                },
+                {
+                  "verdict": "VALID"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "automated": {
+    "total": 59,
+    "passed": 59,
+    "failed": 0,
+    "tests": [
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis reports liveness and readiness without exposing connection details",
+        "status": "passed",
+        "durationMs": 18.963375000000042
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis rejects anonymous requests and includes a correlation ID",
+        "status": "passed",
+        "durationMs": 3.547958000000108
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis rejects missing and off-origin authentication mutations",
+        "status": "passed",
+        "durationMs": 2.4685830000000806
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis validates login inputs and returns the same failure for outside and wrong credentials",
+        "status": "passed",
+        "durationMs": 402.63079199999993
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis authenticates REQUESTER and denies administrator directory access",
+        "status": "passed",
+        "durationMs": 231.645708
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis authenticates PRODUCT_MANAGER and denies administrator directory access",
+        "status": "passed",
+        "durationMs": 207.52629100000013
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis authenticates ENGINEER and denies administrator directory access",
+        "status": "passed",
+        "durationMs": 207.69058399999994
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis returns only scoped directory members and sets a private session cookie",
+        "status": "passed",
+        "durationMs": 209.63354100000015
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis scopes overview, tool history and paged audit data, and omits raw event payloads",
+        "status": "passed",
+        "durationMs": 482.8230840000001
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis applies role changes to already issued sessions and denies an inactive membership",
+        "status": "passed",
+        "durationMs": 214.93895800000018
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis revokes a persisted session at logout and rejects a changed token",
+        "status": "passed",
+        "durationMs": 218.57420899999988
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis enforces its Redis sign-in limit",
+        "status": "passed",
+        "durationMs": 3.3343330000002425
+      },
+      {
+        "file": "apps/api/test/auth.integration.test.ts",
+        "title": "Phase 1 API with PostgreSQL and Redis fails closed for new logins when Redis is disconnected",
+        "status": "passed",
+        "durationMs": 4.333415999999943
+      },
+      {
+        "file": "apps/api/test/config.test.ts",
+        "title": "API config parses and defaults validated development settings",
+        "status": "passed",
+        "durationMs": 2.401416999999995
+      },
+      {
+        "file": "apps/api/test/config.test.ts",
+        "title": "API config rejects an origin containing a path and a weak signing secret",
+        "status": "passed",
+        "durationMs": 0.7557910000000021
+      },
+      {
+        "file": "apps/api/test/config.test.ts",
+        "title": "API config requires an HTTPS web origin in production",
+        "status": "passed",
+        "durationMs": 0.26158399999999915
+      },
+      {
+        "file": "apps/api/test/engineering.integration.test.ts",
+        "title": "investigates through the real sandbox, enforces exact approval and verifies an isolated fix",
+        "status": "passed",
+        "durationMs": 560.7610000000001
+      },
+      {
+        "file": "apps/api/test/engineering.integration.test.ts",
+        "title": "records real assertion failures, revises once and escalates with the baseline untouched",
+        "status": "passed",
+        "durationMs": 606.8643749999999
+      },
+      {
+        "file": "apps/api/test/engineering.integration.test.ts",
+        "title": "serves actual synthetic policy and productivity records",
+        "status": "passed",
+        "durationMs": 2.621375000000171
+      },
+      {
+        "file": "apps/api/test/engineering.integration.test.ts",
+        "title": "reclassifies an intentionally wrong bug assessment using real calling policy evidence",
+        "status": "passed",
+        "durationMs": 72.8511669999998
+      },
+      {
+        "file": "apps/api/test/engineering.integration.test.ts",
+        "title": "gives a failed sandbox HTTP exchange to the next model step and escalates without fake evidence",
+        "status": "passed",
+        "durationMs": 61.49958400000014
+      },
+      {
+        "file": "apps/api/test/lifecycle.integration.test.ts",
+        "title": "Phase 5 with PostgreSQL, pgvector and Redis indexes semantic vectors, versions documents, and attributes scoped current and historical sources",
+        "status": "passed",
+        "durationMs": 137.72033299999998
+      },
+      {
+        "file": "apps/api/test/lifecycle.integration.test.ts",
+        "title": "Phase 5 with PostgreSQL, pgvector and Redis resumes an expired index lease, retries transient errors and publishes lexical results on terminal credential failure",
+        "status": "passed",
+        "durationMs": 49.73483299999998
+      },
+      {
+        "file": "apps/api/test/lifecycle.integration.test.ts",
+        "title": "Phase 5 with PostgreSQL, pgvector and Redis grounds a duplicate candidate through real semantic tools and requester validation",
+        "status": "passed",
+        "durationMs": 168.3879169999998
+      },
+      {
+        "file": "apps/api/test/lifecycle.integration.test.ts",
+        "title": "Phase 5 with PostgreSQL, pgvector and Redis tracks ownership, ticket dependencies, evidence revisions, reviewed feedback, reminders and reopening",
+        "status": "passed",
+        "durationMs": 176.76966700000003
+      },
+      {
+        "file": "apps/api/test/product.integration.test.ts",
+        "title": "versioned product requirements in PostgreSQL asks a product-specific question, approves a PRD once and preserves its decision through a later conflict",
+        "status": "passed",
+        "durationMs": 402.0756250000002
+      },
+      {
+        "file": "apps/api/test/product.integration.test.ts",
+        "title": "versioned product requirements in PostgreSQL blocks unassessed updates immediately and detects conflicts across different topic labels",
+        "status": "passed",
+        "durationMs": 130.58424999999988
+      },
+      {
+        "file": "apps/api/test/product.integration.test.ts",
+        "title": "versioned product requirements in PostgreSQL repairs an invented metric and creates no engineering tickets for a rejected draft",
+        "status": "passed",
+        "durationMs": 78.25079200000027
+      },
+      {
+        "file": "apps/api/test/workflow.integration.test.ts",
+        "title": "persistent request workflows asks contextual questions, resumes across worker instances and conversations, and revises classifications",
+        "status": "passed",
+        "durationMs": 202.30341699999985
+      },
+      {
+        "file": "apps/api/test/workflow.integration.test.ts",
+        "title": "persistent request workflows authorizes related-request evidence, hides other owners, and lets the model select a product handoff",
+        "status": "passed",
+        "durationMs": 98.70729200000005
+      },
+      {
+        "file": "apps/api/test/workflow.integration.test.ts",
+        "title": "persistent request workflows deduplicates intake and replies and rejects a stale revision",
+        "status": "passed",
+        "durationMs": 53.031541999999945
+      },
+      {
+        "file": "apps/api/test/workflow.integration.test.ts",
+        "title": "persistent request workflows feeds a denied tool verdict back into the next decision without exposing tool evidence",
+        "status": "passed",
+        "durationMs": 47.10137499999996
+      },
+      {
+        "file": "apps/api/test/workflow.integration.test.ts",
+        "title": "persistent request workflows reclaims an expired job and escalates an unconfigured provider without writing a fake answer",
+        "status": "passed",
+        "durationMs": 18.36008300000003
+      },
+      {
+        "file": "apps/api/test/workflow.integration.test.ts",
+        "title": "persistent request workflows discards a model result for a superseded revision",
+        "status": "passed",
+        "durationMs": 31.346207999999933
+      },
+      {
+        "file": "apps/api/test/workflow.integration.test.ts",
+        "title": "persistent request workflows persists provider retry backoff and can resume in a fresh worker",
+        "status": "passed",
+        "durationMs": 42.26233400000001
+      },
+      {
+        "file": "apps/api/test/workflow.integration.test.ts",
+        "title": "persistent request workflows bounds transient provider retries and records the failure",
+        "status": "passed",
+        "durationMs": 42.043541000000005
+      },
+      {
+        "file": "apps/sandbox/test/health.test.ts",
+        "title": "reports liveness independently of the sandbox database",
+        "status": "passed",
+        "durationMs": 14.462000000000018
+      },
+      {
+        "file": "apps/sandbox/test/health.test.ts",
+        "title": "reports real check success and sanitizes failed readiness",
+        "status": "passed",
+        "durationMs": 4.461624999999998
+      },
+      {
+        "file": "packages/database/test/passwords.test.ts",
+        "title": "password hashing produces distinct salted hashes and verifies only the matching password",
+        "status": "passed",
+        "durationMs": 581.989875
+      },
+      {
+        "file": "packages/database/test/passwords.test.ts",
+        "title": "password hashing rejects missing and invalid digests",
+        "status": "passed",
+        "durationMs": 186.80958299999998
+      },
+      {
+        "file": "packages/ai/test/embeddings.test.ts",
+        "title": "requests float embeddings at the stored dimension and maps response indices back to inputs",
+        "status": "passed",
+        "durationMs": 27.027041999999994
+      },
+      {
+        "file": "packages/ai/test/embeddings.test.ts",
+        "title": "rejects a vector with the wrong dimensions or zero magnitude",
+        "status": "passed",
+        "durationMs": 0.7830000000000155
+      },
+      {
+        "file": "packages/ai/test/embeddings.test.ts",
+        "title": "uses Gemini retrieval tasks and the stored vector dimension for each input",
+        "status": "passed",
+        "durationMs": 1.6137910000000204
+      },
+      {
+        "file": "packages/ai/test/embeddings.test.ts",
+        "title": "reports Gemini API key failures to the background worker",
+        "status": "passed",
+        "durationMs": 0.5482079999999883
+      },
+      {
+        "file": "packages/ai/test/orchestrator.test.ts",
+        "title": "bounded graph routing rejects a repeated question and repairs to context readiness",
+        "status": "passed",
+        "durationMs": 18.467499999999973
+      },
+      {
+        "file": "packages/ai/test/orchestrator.test.ts",
+        "title": "bounded graph routing allows targeted clarification when current and previous reports conflict",
+        "status": "passed",
+        "durationMs": 2.8070840000000317
+      },
+      {
+        "file": "packages/ai/test/orchestrator.test.ts",
+        "title": "bounded graph routing rejects an invented evidence ID and stops after one repair",
+        "status": "passed",
+        "durationMs": 2.676499999999976
+      },
+      {
+        "file": "packages/ai/test/orchestrator.test.ts",
+        "title": "bounded graph routing gives the provider field-level diagnostics for malformed structured output",
+        "status": "passed",
+        "durationMs": 4.258874999999989
+      },
+      {
+        "file": "packages/ai/test/orchestrator.test.ts",
+        "title": "bounded graph routing keeps repeated and unrelated tools out of the current decision schema",
+        "status": "passed",
+        "durationMs": 4.572208999999987
+      },
+      {
+        "file": "packages/ai/test/orchestrator.test.ts",
+        "title": "bounded graph routing offers the missing inspections before offering a collection patch",
+        "status": "passed",
+        "durationMs": 1.9702500000000214
+      },
+      {
+        "file": "packages/ai/test/orchestrator.test.ts",
+        "title": "bounded graph routing does not call the provider when waiting or when its budget is exhausted",
+        "status": "passed",
+        "durationMs": 1.649833000000001
+      },
+      {
+        "file": "packages/ai/test/orchestrator.test.ts",
+        "title": "bounded graph routing requires a real scoped candidate and tool evidence for duplicate classification",
+        "status": "passed",
+        "durationMs": 2.4306660000000306
+      },
+      {
+        "file": "packages/ai/test/provider-tools.test.ts",
+        "title": "sends strict structured output configuration and parses usage through the OpenAI adapter",
+        "status": "passed",
+        "durationMs": 22.502834000000007
+      },
+      {
+        "file": "packages/ai/test/provider-tools.test.ts",
+        "title": "does not dispatch unknown, out-of-phase, invalid or unauthorized tools",
+        "status": "passed",
+        "durationMs": 1.1933329999999955
+      },
+      {
+        "file": "packages/ai/test/provider-tools.test.ts",
+        "title": "rejects malformed output from an authorized tool adapter",
+        "status": "passed",
+        "durationMs": 0.6134579999999801
+      },
+      {
+        "file": "packages/ai/test/provider-tools.test.ts",
+        "title": "times out tool authorization before dispatch",
+        "status": "passed",
+        "durationMs": 1.475084000000038
+      },
+      {
+        "file": "packages/ai/test/provider-tools.test.ts",
+        "title": "treats a rejected provider credential as a non-retryable authentication failure",
+        "status": "passed",
+        "durationMs": 1.306874999999991
+      },
+      {
+        "file": "packages/ai/test/provider-tools.test.ts",
+        "title": "sends structured decisions to Gemini and excludes thought text from the result",
+        "status": "passed",
+        "durationMs": 2.327500000000043
+      },
+      {
+        "file": "packages/ai/test/provider-tools.test.ts",
+        "title": "classifies Gemini API-key failures without retrying and retries rate limits",
+        "status": "passed",
+        "durationMs": 1.621249999999975
+      }
+    ]
+  },
+  "engineering": {
+    "mode": "scripted model proposals, real sandbox HTTP and Docker runner",
+    "passingCandidate": {
+      "before": {
+        "transactions": 4,
+        "paidMinor": 3800
+      },
+      "candidate": {
+        "transactions": 2,
+        "paidMinor": 2200
+      },
+      "assertionsPassed": 5,
+      "exitCode": 0,
+      "status": "AWAITING_REVIEW"
+    },
+    "exhaustedRecovery": {
+      "expected": {
+        "transactions": 2,
+        "paidMinor": 4000
+      },
+      "attempts": [
+        {
+          "exitCode": 1,
+          "actual": {
+            "transactions": 3,
+            "paidMinor": 6000
+          }
+        },
+        {
+          "exitCode": 1,
+          "actual": {
+            "transactions": 1,
+            "paidMinor": 2000
+          }
+        }
+      ],
+      "baselinePreserved": true,
+      "status": "ESCALATED"
+    }
+  },
+  "browser": {
+    "browser": "Chrome",
+    "desktopWidth": 1440,
+    "mobileWidth": 390,
+    "status": "passed",
+    "observed": [
+      "Request intake",
+      "Sandbox evidence, diff and assertions",
+      "Tool history",
+      "Workflow",
+      "Knowledge source",
+      "Audit filters and permission denial",
+      "Conflict queue",
+      "Exact PRD approval",
+      "Persisted ticket status",
+      "Loading, empty and retry states",
+      "No page-level horizontal overflow"
+    ]
+  }
+}

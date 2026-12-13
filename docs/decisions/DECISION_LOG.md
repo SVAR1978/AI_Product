@@ -1,6 +1,6 @@
 # Decision log
 
-D02 records the user's mandatory architecture. D11–D24 record implementation choices across Phases 1–6.
+D02 records the user's mandatory architecture. D11–D25 record implementation choices through Phase 7.
 
 | ID | Decision and context | Alternatives considered | Selected approach and trade-off |
 | --- | --- | --- | --- |
@@ -28,3 +28,4 @@ D02 records the user's mandatory architecture. D11–D24 record implementation c
 | D22 | Recover reminders and preserve verified resolution history | In-process timers; close from status alone | **Implemented in Phase 5.** Lease durable tasks and record notification delivery atomically. Confirm resolution against recomputed, version-bound evidence. Reopen in a new revision while retaining the historical confirmation. |
 | D23 | Make complex request records navigable on mobile and desktop | Single scrolling request view; split independent records across applications | **Implemented in Phase 6.** Keep conversation, investigation, tools and workflow as linkable views of the same request. Use shared state and status components. Production data comes from scoped REST endpoints with shared schemas. |
 | D24 | Expose operational history with existing tenant boundaries | Show raw payloads; build a separate event store | **Implemented in Phase 6.** Project recorded workflow events into cursor-paged tool history and an admin audit view. Reuse request and product access predicates. Allowlist event details to keep evidence and raw tool payloads in the request views that already control access to them. |
+| D25 | Detect model and tool failures using the same workflow as the local app | Only deterministic fixtures; live runs with no assertions | **Implemented in Phase 7.** Live scenarios use a disposable organisation, the real provider, request routes and sandbox runner. Deterministic tests inject malformed proposals and unavailable tools. The decision schema reflects current workflow actions and remaining tools, with local validation and authorization still required. |

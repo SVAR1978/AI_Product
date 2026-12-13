@@ -214,3 +214,67 @@ it('serves actual synthetic policy and productivity records', async () => {
   expect(data.data.agents).toHaveLength(2);
   expect(data.data.customers).toHaveLength(3);
 });
+
+function operationalProvider(failTransport: boolean): ModelProvider {
+  return {
+    name: 'scripted-policy-fault',
+    async generate({ context }) {
+      const input = JSON.parse(context) as DecisionContext;
+      if (input.phase === 'GATHERING_CONTEXT') return { output: { action: { type: 'ready', notes: [], summary: null } } };
+      if (input.phase === 'CLASSIFYING') return { output: { action: {
+        type: 'classify', category: 'BUG', confidence: 0.6,
+        rationale: 'The initial report appears to describe a call blocked unexpectedly.',
+        evidenceIds: [input.messages[0]!.id], canonicalRequestId: null, unresolvedSlots: [],
+        nextAction: 'Verify the calling policy and effective local time in the sandbox.',
+      } } };
+      const investigation = input.engineering!;
+      if (!investigation.attemptedTools.length) {
+        return { output: { action: { type: 'call_tool', name: 'inspect_calling_policy', input: { localTime: '19:00' } } } };
+      }
+      if (failTransport) {
+        expect(investigation.evidence).toEqual([]);
+        expect(investigation.toolFailures).toEqual([{ name: 'inspect_calling_policy', status: 'failed', code: 'TOOL_FAILED' }]);
+        return { output: { action: {
+          type: 'investigation_escalate', reason: 'The calling-policy endpoint returned TOOL_FAILED. Review the effective restriction when the sandbox is reachable.',
+        } } };
+      }
+      return { output: { action: {
+        type: 'confirm_operational_policy', evidenceId: investigation.evidence[0]?.id,
+        rationale: 'The synthetic sandbox applies the approved 19:00 Asia/Kolkata restriction.',
+      } } };
+    },
+  };
+}
+
+it('reclassifies an intentionally wrong bug assessment using real calling policy evidence', async () => {
+  const response = await request(platform).post('/api/v1/requests').set('Origin', origin).set('Cookie', ownerCookie)
+    .set('Idempotency-Key', randomUUID()).send({ content: 'A collections agent could not call at 19:00 Asia/Kolkata.' }).expect(202);
+  const id: string = response.body.data.id;
+  await drain(createWorker(db, operationalProvider(false), collectionServices(address), { organisationId }));
+  const result = await detail(id);
+  expect(result.status).toBe('VALIDATING');
+  expect(result.classifications.map(item => item.category)).toEqual(['CONFIGURATION_OR_OPERATIONAL_ISSUE', 'BUG']);
+  expect(result.patches).toEqual([]);
+  expect(result.engineering[0]).toMatchObject({ payload: {
+    name: 'inspect_calling_policy', status: 'ok', output: { allowed: false, timezone: 'Asia/Kolkata' },
+  } });
+});
+
+it('gives a failed sandbox HTTP exchange to the next model step and escalates without fake evidence', async () => {
+  const response = await request(platform).post('/api/v1/requests').set('Origin', origin).set('Cookie', ownerCookie)
+    .set('Idempotency-Key', randomUUID()).send({ content: 'An agent reports an unexpected calling restriction.' }).expect(202);
+  const id: string = response.body.data.id;
+  const collection = collectionServices(address);
+  await drain(createWorker(db, operationalProvider(true), {
+    ...collection,
+    // A real sandbox request to an unavailable endpoint produces a failed tool result.
+    calling: collectionServices('http://127.0.0.1:0').calling,
+  }, { organisationId }));
+  const result = await detail(id);
+  expect(result).toMatchObject({ status: 'ESCALATED', lastFailure: 'INVESTIGATION_ESCALATED', patches: [] });
+  expect(result.failureReason).toContain('TOOL_FAILED');
+  expect(result.engineering).toHaveLength(1);
+  expect(result.engineering[0]).toMatchObject({ payload: {
+    name: 'inspect_calling_policy', status: 'failed', code: 'TOOL_FAILED',
+  } });
+});

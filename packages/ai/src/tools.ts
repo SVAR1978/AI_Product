@@ -19,6 +19,17 @@ export const relatedRequestsTool = {
   description: 'Read recent requests visible to the current request owner for contextual duplicate comparison.',
 } as const;
 
+export const proposalToolInputs = {
+  list_related_requests: limitInput,
+  search_knowledge: knowledgeQuery,
+  reproduce_collection: dateInput,
+  read_collection_records: dateInput,
+  read_collection_logs: dateInput,
+  read_collection_source: emptyInput,
+  inspect_calling_policy: callInput,
+};
+export type ProposalTool = keyof typeof proposalToolInputs;
+
 type Scope = { requestId: string; organisationId: string; ownerId: string };
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 export type ToolResult = { durationMs?: number } & (

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { createToolGateway, openAiProvider } from '../src/index.js';
+import { createToolGateway, geminiProvider, openAiProvider } from '../src/index.js';
 import { decisionJsonSchema } from '../src/decisions.js';
 
 it('sends strict structured output configuration and parses usage through the OpenAI adapter', async () => {
@@ -61,4 +61,36 @@ it('treats a rejected provider credential as a non-retryable authentication fail
   await expect(openAiProvider('test-key', 'test-model', fetcher).generate({
     instructions: 'test', context: '{}', schema: decisionJsonSchema(), signal: new AbortController().signal,
   })).rejects.toMatchObject({ code: 'MODEL_AUTH_FAILED', retryable: false });
+});
+
+it('sends structured decisions to Gemini and excludes thought text from the result', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+    candidates: [{ finishReason: 'STOP', content: { parts: [
+      { thought: true, text: 'internal reasoning' },
+      { text: '{"action":{"type":"ready","notes":[],"summary":null}}' },
+    ] } }],
+    usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 10 },
+  }));
+  const schema = decisionJsonSchema();
+  const signal = new AbortController().signal;
+  const result = await geminiProvider('test-key', 'gemini-3.5-flash-lite', fetcher).generate({
+    instructions: 'test', context: '{}', schema, signal,
+  });
+  expect(result).toMatchObject({ output: { action: { type: 'ready' } }, usage: { inputTokens: 12, outputTokens: 10 } });
+  const [url, init] = fetcher.mock.calls[0]!;
+  expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
+  expect(init).toMatchObject({ signal, headers: { 'x-goog-api-key': 'test-key' } });
+  expect(JSON.parse(String(init?.body))).toMatchObject({
+    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema },
+  });
+});
+
+it('classifies Gemini API-key failures without retrying and retries rate limits', async () => {
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ error: { details: [{ reason: 'API_KEY_INVALID' }] } }, { status: 400 }))
+    .mockResolvedValueOnce(Response.json({ error: {} }, { status: 429, headers: { 'Retry-After': '45' } }));
+  const provider = geminiProvider('test-key', 'test-model', fetcher);
+  const input = { instructions: 'test', context: '{}', schema: decisionJsonSchema(), signal: new AbortController().signal };
+  await expect(provider.generate(input)).rejects.toMatchObject({ code: 'MODEL_AUTH_FAILED', retryable: false });
+  await expect(provider.generate(input)).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE', retryable: true, retryAfterMs: 45_000 });
 });

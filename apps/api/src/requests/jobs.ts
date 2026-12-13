@@ -128,10 +128,10 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
         await record('FAILURE', { code: 'ACTOR_INACTIVE' });
       } else if (outcome.kind === 'failure') {
         again = outcome.retryable && lease.attempts < maxAttempts;
-        delay = again ? 1000 * 2 ** (lease.attempts - 1) : 0;
+        delay = again ? Math.max(1000 * 2 ** (lease.attempts - 1), outcome.retryAfterMs ?? 0) : 0;
         countStep = !again;
         if (!again) next = 'ESCALATED';
-        await record(again ? 'RETRY' : 'FAILURE', { code: outcome.code, attempt: lease.attempts });
+        await record(again ? 'RETRY' : 'FAILURE', { code: outcome.code, attempt: lease.attempts, ...(again && { delayMs: delay }) });
       } else if (outcome.kind === 'tool') {
         if (request.status === 'TESTING' && outcome.name === 'run_collection_tests') {
           next = await finishTests(tx, base, outcome);
@@ -304,6 +304,7 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
           requestId: request.id, revision: lease.revision, step: request.steps + 1,
           kind: 'MODEL', payload: {
             model: record.model, verdict: record.verdict, durationMs: record.durationMs, usage: record.usage ?? null,
+            ...(record.validationDetails && { validationDetails: record.validationDetails }),
           },
         } }));
       },

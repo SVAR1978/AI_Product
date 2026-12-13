@@ -48,9 +48,9 @@ The seed runs in development and is safe to repeat. It preserves existing passwo
 
 ### Try the request workspace
 
-Set `OPENAI_API_KEY` in your local `.env` before starting the worker for live decisions. `OPENAI_MODEL` defaults to `gpt-4o-mini`. `npm run dev` starts the API, worker, sandbox and web app. Existing installations should run `npm run db:migrate` before starting the services.
+Set `GEMINI_API_KEY` in your local `.env` to use Gemini for live decisions. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. With the Gemini key empty, the worker can use `OPENAI_API_KEY` and `OPENAI_MODEL` (default `gpt-4o-mini`). `npm run dev` starts the API, worker, sandbox and web app. Existing installations should run `npm run db:migrate` before starting the services.
 
-Sign in and choose **New request** from the overview or Requests. Submit a brief problem statement. If the worker asks a question, send a reply or select **Start a new conversation** to add information across sessions. **Classification history** shows each revision and its evidence. With no key configured, the worker records `MODEL_NOT_CONFIGURED`, and the request history remains available. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+Sign in and choose **New request** from the overview or Requests. Submit a brief problem statement. If the worker asks a question, send a reply or select **Start a new conversation** to add information across sessions. **Classification history** shows each revision and its evidence. With no key configured, the worker records `MODEL_NOT_CONFIGURED`, and the request history remains available. [Gemini structured outputs](https://aistudio.google.com/docs/structured-output) · [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
 
 ### Investigate the collection sandbox
 
@@ -70,7 +70,7 @@ Use **Knowledge base** to search indexed text and Markdown and inspect the exact
 
 Use the **Workflow** tab of a request to assign an owner, schedule a reminder, validate the current evidence, confirm a resolution, or reopen the request. Approved product versions expose ticket status, blockers, dependencies and completion evidence. A reopened request preserves earlier decisions and confirmations. [Phase 5 demo](docs/demo/PHASE_5.md)
 
-`KNOWLEDGE_EMBEDDINGS=disabled` uses PostgreSQL lexical search. To enable semantic search, set `KNOWLEDGE_EMBEDDINGS=openai` with a valid `OPENAI_API_KEY`, restart the API and worker, and reindex existing documents. Indexing and search send relevant text to the configured embedding provider. The default model uses 1,536 dimensions and the database ranks vectors by cosine distance. [OpenAI embedding configuration](https://developers.openai.com/api/docs/guides/embeddings)
+Set `KNOWLEDGE_EMBEDDINGS=gemini` to use your existing `GEMINI_API_KEY` for semantic indexing, retrieval and duplicate detection. `GEMINI_EMBEDDING_MODEL` defaults to `gemini-embedding-001`. Restart the API and worker, then use **Reindex** in **Knowledge base** for documents indexed before the switch. Reindexing and search send the relevant document text and queries to Google. Search uses 1,536-dimensional vectors and retains lexical fallback. Set `KNOWLEDGE_EMBEDDINGS=disabled` for lexical search or `openai` with a valid `OPENAI_API_KEY` for OpenAI embeddings. [Gemini embedding configuration](https://aistudio.google.com/docs/embeddings)
 
 Use **Engineering tickets** to filter delivery status and open the approved PRD version that generated each ticket. Administrators can filter the **Audit log** by workflow, tools, product, failures, or model calls.
 
@@ -86,6 +86,19 @@ curl -fsS http://127.0.0.1:4101/api/v1/health/ready
 ```
 
 The integration suite uses Compose Redis, applies migrations to `agent_test`, and starts a loopback sandbox with real PostgreSQL fixtures. Build the local validation image before running it. Tests inject scripted model decisions and exercise real tools and the Docker runner. Stop the app processes with Ctrl-C and the data services with `docker compose stop`. See the [verification report](docs/evaluations/EVALUATION_REPORT.md) and [current limitations](docs/LIMITATIONS.md).
+
+### Run the Phase 7 live evaluation
+
+Start the local sandbox, PostgreSQL and Redis, then run the live suite with your configured Gemini key.
+
+```sh
+npm run build:packages
+npm run db:test:migrate
+npm run sandbox:runner:build
+GEMINI_MODEL=gemini-3.5-flash-lite npm run evaluate:live -- /tmp/ai-product-phase7-live.json
+```
+
+The runner creates synthetic users and requests in the dedicated `agent_test` database. It exercises the actual orchestrator, REST routes and sandbox tools, including approved Docker test runs. It removes its synthetic records after writing the report and exits with an error if any scenario check fails. Set `PHASE7_ONLY=1,3` to rerun selected cases. Case 6 covers held-out requests. [Phase 7 results](docs/evaluations/EVALUATION_REPORT.md#phase-7-verification)
 
 | Planning artifact | Contents |
 | --- | --- |

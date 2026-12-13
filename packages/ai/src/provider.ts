@@ -20,7 +20,7 @@ export interface ModelProvider {
 
 export class ProviderFailure extends Error {
   constructor(public readonly code: 'MODEL_UNAVAILABLE' | 'MODEL_REJECTED' | 'MODEL_AUTH_FAILED' | 'MODEL_TIMEOUT' | 'MODEL_OUTPUT_INVALID',
-    public readonly retryable: boolean) {
+    public readonly retryable: boolean, public readonly retryAfterMs?: number) {
     super(code);
   }
 }
