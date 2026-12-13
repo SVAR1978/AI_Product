@@ -6,6 +6,7 @@ const schema = z.object({
     const url = new URL(value);
     return ['http:', 'https:'].includes(url.protocol) && url.origin === value;
   }),
+  API_TRUST_PROXY: z.preprocess(value => value === undefined ? '0' : value, z.enum(['0', '1'])).transform(value => value === '1'),
   API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4100),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),

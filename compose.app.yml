@@ -1,0 +1,106 @@
+# Use with docker-compose.yml. The apps profile adds the full containerized stack.
+x-app-environment: &app-environment
+  NODE_ENV: ${CONTAINER_NODE_ENV:-development}
+  WEB_ORIGIN: ${CONTAINER_WEB_ORIGIN:-http://localhost:8080}
+  ORG_SLUG: ${ORG_SLUG:-demo-collections}
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the Compose environment}
+  SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-28800}
+  DATABASE_URL: postgresql://agent_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@postgres:5432/agent_platform
+  REDIS_URL: redis://redis:6379/0
+  KNOWLEDGE_EMBEDDINGS: ${KNOWLEDGE_EMBEDDINGS:-disabled}
+  GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+  OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+
+x-provider-credentials: &provider-credentials
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+x-http-health: &http-health
+  interval: 3s
+  timeout: 3s
+  retries: 20
+  start_period: 5s
+
+services:
+  migrate:
+    profiles: [apps]
+    build: { context: ., target: migrate }
+    environment:
+      DATABASE_URL: postgresql://agent_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@postgres:5432/agent_platform
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    profiles: [apps]
+    build: { context: ., target: api }
+    environment:
+      <<: [*app-environment, *provider-credentials]
+      API_HOST: 0.0.0.0
+      API_TRUST_PROXY: "1"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  sandbox:
+    profiles: [apps]
+    build: { context: ., target: sandbox }
+    environment:
+      SANDBOX_DATABASE_URL: postgresql://collection_app:${SANDBOX_DB_PASSWORD:?Set SANDBOX_DB_PASSWORD}@postgres:5432/collection_sandbox
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4101/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  runner-image:
+    profiles: [apps]
+    image: ai-product-collection-runner:local
+    build: { context: apps/sandbox, dockerfile: runner.Dockerfile }
+    entrypoint: ["/bin/true"]
+
+  worker:
+    profiles: [apps]
+    build: { context: ., target: worker }
+    environment:
+      <<: [*app-environment, *provider-credentials]
+      SANDBOX_ORIGIN: http://127.0.0.1:4101
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    network_mode: service:sandbox
+    group_add: ["${DOCKER_SOCK_GID:-0}"]
+    volumes:
+      - type: bind
+        source: ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+    depends_on:
+      api: { condition: service_healthy }
+      sandbox: { condition: service_healthy }
+      runner-image: { condition: service_completed_successfully }
+
+  web:
+    profiles: [apps]
+    build: { context: ., target: web }
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/health/ready"]
+
+  seed:
+    profiles: [seed]
+    build: { context: ., target: migrate }
+    command: ["node", "packages/database/dist/seed.js"]
+    environment:
+      NODE_ENV: development
+      ORG_SLUG: ${ORG_SLUG:-demo-collections}
+      DATABASE_URL: postgresql://agent_app:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@postgres:5432/agent_platform
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }

@@ -99,3 +99,22 @@ Executed on 13 December 2026. The live evaluator submitted the assignment inputs
 The held-out requests covered disappearing voice notes when switching branches and a new branch handover workflow. The agent asked contextual questions and created no unapproved patch. Fault coverage includes malformed and fabricated model output, a failed sandbox connection, contradictory information, unauthorised and stale actions, retained approved versions, expired leases, and durable provider backoff across worker instances. The final automated suite passed **59 of 59 tests**. Desktop and 390 px Chrome checks covered API-backed evidence, PRD approval, a persisted ticket update, and loading, empty, permission-denied and retry states. Type checking and the API and web builds passed. Vite continued to report annotation and bundle-size warnings.
 
 Live failures led to workflow-phase schemas, evidence prerequisites for patch proposals, tool failure details in the next decision, field-level repair feedback, clearer PRD key and claim references, constrained model citations, and persisted provider backoff. All five scenarios passed across live runs with `gemini-3.5-flash-lite`. The report retains earlier failed checks, HTTP 429/503 responses and a 404 from the configured `gemini-2.5-flash` model. Reported wall time includes deliberate pacing and retries. Token totals cover provider calls that returned usage metadata.
+
+## Phase 8 verification
+
+Executed locally on 13 December 2026 using Docker Engine 29.9.3, Compose 5.7.0, Node 25.9.0 on the host and Node 22 in the application images. The clean-source checks used an archive of the repository with the Phase 8 changes applied. That directory started without `.env`, `node_modules` or build output.
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| Clean-source `npm ci`, `npm run typecheck` and `npm run build` | Install locked dependencies and compile every service | Passed. The clean web build produced a 469.63 kB JavaScript bundle with upstream Zod annotation warnings. |
+| Clean-source `npm test` | Credential-free unit suite | 26 passed across six test files. |
+| Fresh PostgreSQL, Redis, migrations and seed | Health checks and all six migrations on the platform and test databases | Passed in a disposable Compose project with dedicated host ports. Provisioned four synthetic demo identities. |
+| Clean-source `npm run test:integration` | Exercise real PostgreSQL, Redis, sandbox HTTP and Docker assertions | 33 passed across five test files. |
+| Full production-mode Compose build and startup | Healthy API, web, database, Redis and sandbox; completed image and migration jobs; running worker | Passed in a separate project with a new volume. Only the Nginx port was published on loopback. |
+| Production-mode service smoke | Nginx SPA fallback, API readiness, origin checks, requester RBAC, Secure cookie, worker processing and revocation | Passed. A request without a provider key was consumed by the worker and reached the documented `MODEL_NOT_CONFIGURED` state. |
+| Actual browser HTTPS | Named administrator can sign in and out using a secure session at a TLS-terminated origin | Passed in Chrome through a disposable local TLS proxy. The smoke used a self-signed certificate trusted for the test context. |
+| Packaged sandbox runner | Containerized worker can reach sandbox loopback and execute the fixed runner | Passed. Reproduced the synthetic 3,800-minor-unit total, ran five passing candidate assertions and confirmed the baseline checksum was preserved. |
+| GitHub Actions workflow | YAML parses and its underlying build, test and production Compose checks pass | Workflow parsed locally. Underlying commands and the application smoke passed locally. GitHub-hosted execution awaits a run on the repository. |
+| Original company PDF audit | Separate implemented, partial and outstanding clauses | Completed. Hosted pull-request creation and the short demo recording remain open. |
+
+Public DNS, publicly trusted TLS, a hosted CI runner and production traffic were outside the local verification. Live model quality and the five mandatory scenario outcomes are recorded in the [Phase 7 results](phase-7-results.json). See the [final requirement audit](../REQUIREMENTS.md#final-company-assignment-audit).

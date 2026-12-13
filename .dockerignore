@@ -1,0 +1,12 @@
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+packages/database/src/generated
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.log
+**/.DS_Store

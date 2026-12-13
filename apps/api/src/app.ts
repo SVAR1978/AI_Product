@@ -27,6 +27,7 @@ export function createApp(
   const api = express.Router();
   const auth = createAuth(db, config, loginRateLimiter(redis, rateLimit.namespace, rateLimit.maxAttempts));
   app.disable('x-powered-by');
+  if (config.API_TRUST_PROXY) app.set('trust proxy', 1);
   app.use(requestContext, helmet(), cors({ origin: config.WEB_ORIGIN, credentials: true }));
   app.use('/api/v1', api);
 

@@ -1,6 +1,6 @@
 # Decision log
 
-D02 records the user's mandatory architecture. D11–D25 record implementation choices through Phase 7.
+D02 records the user's mandatory architecture. D11–D27 record implementation choices through Phase 8.
 
 | ID | Decision and context | Alternatives considered | Selected approach and trade-off |
 | --- | --- | --- | --- |
@@ -29,3 +29,5 @@ D02 records the user's mandatory architecture. D11–D25 record implementation c
 | D23 | Make complex request records navigable on mobile and desktop | Single scrolling request view; split independent records across applications | **Implemented in Phase 6.** Keep conversation, investigation, tools and workflow as linkable views of the same request. Use shared state and status components. Production data comes from scoped REST endpoints with shared schemas. |
 | D24 | Expose operational history with existing tenant boundaries | Show raw payloads; build a separate event store | **Implemented in Phase 6.** Project recorded workflow events into cursor-paged tool history and an admin audit view. Reuse request and product access predicates. Allowlist event details to keep evidence and raw tool payloads in the request views that already control access to them. |
 | D25 | Detect model and tool failures using the same workflow as the local app | Only deterministic fixtures; live runs with no assertions | **Implemented in Phase 7.** Live scenarios use a disposable organisation, the real provider, request routes and sandbox runner. Deterministic tests inject malformed proposals and unavailable tools. The decision schema reflects current workflow actions and remaining tools, with local validation and authorization still required. |
+| D26 | Package the application without requiring a local Node toolchain at runtime | Host-only services or an image with developer dependencies in every service | **Implemented in Phase 8.** Build multiple targets from the lockfile. Run one migration container, compiled service images and an Nginx frontend. Keep the sandbox on loopback shared with the worker. Worker Docker access limits this topology to a dedicated trusted host. |
+| D27 | Verify production settings without provider credentials in CI | Require provider secrets for every pull request or test only in-memory services | **Implemented in Phase 8.** Use disposable PostgreSQL and Redis, the actual Docker runner, and a production-cookie Compose smoke check. Require HTTPS at the public edge and keep the frontend bound to host loopback. Run live model evaluation separately with an explicitly configured provider. |

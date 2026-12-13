@@ -1,0 +1,69 @@
+name: Verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      NODE_ENV: development
+      WEB_ORIGIN: http://localhost:5173
+      ORG_SLUG: ci-collections
+      JWT_SECRET: ci-temporary-jwt-signing-key-for-isolated-tests
+      DEMO_PASSWORD: ci-disposable-demo-password
+      POSTGRES_PASSWORD: ci_postgres
+      APP_DB_PASSWORD: ci_platform
+      SANDBOX_DB_PASSWORD: ci_sandbox
+      DATABASE_URL: postgresql://agent_app:ci_platform@127.0.0.1:55432/agent_platform
+      TEST_DATABASE_URL: postgresql://agent_app:ci_platform@127.0.0.1:55432/agent_test
+      SANDBOX_DATABASE_URL: postgresql://collection_app:ci_sandbox@127.0.0.1:55432/collection_sandbox
+      REDIS_URL: redis://127.0.0.1:56379/0
+      KNOWLEDGE_EMBEDDINGS: disabled
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: Start clean PostgreSQL and Redis
+        run: docker compose up -d --build --wait postgres redis
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run sandbox:runner:build
+      - run: npm run test:integration
+      - name: Verify production Compose startup and application health
+        env:
+          CONTAINER_WEB_ORIGIN: https://workspace.example.test
+        run: |
+          export DOCKER_SOCK_GID="$(stat -c '%g' /var/run/docker.sock)"
+          export COMPOSE_PROJECT_NAME=phase8-production
+          compose=(docker compose -f docker-compose.yml -f compose.app.yml -f compose.production.yml --profile apps)
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up -d --build --wait --wait-timeout 180 web worker
+          "${compose[@]}" run --build --rm --no-deps seed
+          "${compose[@]}" exec -T worker docker image inspect ai-product-collection-runner:local --format '{{.Id}}'
+          node scripts/deploy/smoke.mjs
+      - name: Clean up disposable stacks
+        if: always()
+        env:
+          CONTAINER_WEB_ORIGIN: https://workspace.example.test
+        run: |
+          docker compose -p phase8-production -f docker-compose.yml -f compose.app.yml -f compose.production.yml --profile apps down --volumes
+          docker compose down --volumes

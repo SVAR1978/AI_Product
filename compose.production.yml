@@ -1,0 +1,22 @@
+# Overlay for an HTTPS reverse proxy running on the deployment host.
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+  api:
+    environment:
+      NODE_ENV: production
+      WEB_ORIGIN: ${CONTAINER_WEB_ORIGIN:?Set the public HTTPS origin}
+    restart: unless-stopped
+  worker:
+    environment:
+      NODE_ENV: production
+      WEB_ORIGIN: ${CONTAINER_WEB_ORIGIN:?Set the public HTTPS origin}
+    restart: unless-stopped
+  sandbox:
+    restart: unless-stopped
+  web:
+    restart: unless-stopped

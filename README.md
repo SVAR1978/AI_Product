@@ -1,6 +1,6 @@
 # Autonomous AI Product & Engineering Agent
 
-This recruitment project is planned as an internal request workspace for business, product and engineering teams. A requester describes a problem in natural language. The agent gathers context, retrieves evidence and advances a persistent workflow. People approve versioned decisions and review verified sandbox changes.
+This project provides an internal request workspace for business, product and engineering teams. A requester describes a problem in natural language. The agent gathers context, retrieves evidence and advances a persistent workflow. People approve versioned decisions and review verified sandbox changes.
 
 The React web app supports sign-in, a scoped administrator directory and a request workspace. The Express API uses PostgreSQL for identity, revocable sessions, conversation history and workflow jobs. Redis rate-limits sign-in and intake. The separate Collection Management System service has its own database credentials and health endpoints.
 
@@ -11,6 +11,10 @@ Phase 3 adds a synthetic Collection Management System and an engineering investi
 Phase 4 adds product intake, versioned PRDs, stakeholder claims and conflict decisions. An authorized approval creates local engineering tickets for the exact reviewed PRD version.
 
 Phase 5 adds document ingestion, attributed search, reviewed feedback, duplicate candidates, ticket tracking and resolution confirmation. A separate PostgreSQL-backed maintenance queue indexes documents and delivers requester reminders.
+
+
+Phase 6 adds responsive request, engineering, product and approval views, plus tickets, knowledge and audit. Phase 7 adds live scenario evaluation and fault-injection regressions. Phase 8 adds container deployment and CI. The stack uses React/Vite, Express, LangGraph.js, Prisma, PostgreSQL/pgvector, Redis, Vitest and Docker. [System architecture](docs/architecture/ARCHITECTURE.md)
+
 
 ## Run locally
 
@@ -45,6 +49,21 @@ Open [the workspace](http://localhost:5173). The API listens on port `4100` and 
 | `admin@example.test` | Admin |
 
 The seed runs in development and is safe to repeat. It preserves existing passwords, roles and membership status. The web app uses the Vite proxy for `/api`. Keep `WEB_ORIGIN` equal to the exact browser origin. Browser login and logout rely on that origin check. Production cookie configuration requires an HTTPS origin.
+
+
+## Run with Docker Compose
+
+The full-stack overlay builds the frontend, API, worker, sandbox and runner. A one-shot service applies migrations before the API starts. Use the local environment created above, then run:
+
+```sh
+docker compose -f docker-compose.yml -f compose.app.yml --profile apps up -d --build --wait web worker
+docker compose -f docker-compose.yml -f compose.app.yml --profile apps run --build --rm --no-deps seed
+```
+
+Open [http://localhost:8080](http://localhost:8080). If `WEB_PORT` changes, set `CONTAINER_WEB_ORIGIN` to the matching browser origin. For Docker on Linux, set `DOCKER_SOCK_GID` to the group ID shown by `stat -c '%g' /var/run/docker.sock`. Set `DOCKER_SOCKET_PATH` if your daemon uses a different socket. The worker's Docker access requires a dedicated trusted host or VM for this synthetic sandbox. [Deployment guide](docs/architecture/DEPLOYMENT.md)
+
+The production overlay requires a public HTTPS origin, removes PostgreSQL and Redis host ports, and expects a host TLS reverse proxy. See the deployment guide for secrets, administrator provisioning, validation and shutdown. The demo seed is for synthetic environments. [Assignment audit](docs/REQUIREMENTS.md#final-company-assignment-audit) · [Demonstration script](docs/demo/DEMO_SCRIPT.md) · [Known limitations](docs/LIMITATIONS.md)
+
 
 ### Try the request workspace
 

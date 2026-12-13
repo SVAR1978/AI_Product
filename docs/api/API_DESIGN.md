@@ -1,53 +1,79 @@
-# API design
+# HTTP API reference
 
-All application routes are under `/api/v1`. The sandbox has a separate private service API with fixed query endpoints. The app exposes only authenticated sandbox views and bounded reproduction operations.
+The platform base path is `/api/v1`. The web client and platform API share an origin in development and in the container deployment. Routes below are the implemented surface.
 
-Phase 1 implements API liveness and readiness, auth login/logout/me, and a scoped read-only administrator directory. The sandbox service exposes its own liveness and database readiness on the same health paths. Login and logout require the configured browser `Origin`. The directory accepts an optional `cursor` and returns `meta.nextCursor`. Membership management and the remaining routes below are planned.
+## Authentication and response contract
 
-Phase 2 adds owner-scoped `GET /requests`, `GET /requests/:id`, `POST /requests`, `POST /requests/:id/conversations` and `POST /conversations/:id/messages`. Detail includes conversations, messages, attributed notes and classification revisions. New request bodies take `{ content }`, and replies take `{ content, revision }`. Writes take a UUID `Idempotency-Key`. Accepted writes return `202` with the request ID, conversation ID and revision. A replay returns `200`. A key reused for different content or a stale revision returns `409`. A new conversation is created together with its first message. Visibility for assigned staff belongs to a later phase.
+- Sign in with `POST /auth/login` and retain the HTTP-only session cookie. Production uses a Secure, host-only `__Host-agent_session` cookie. Sessions are revocable and each authenticated call checks active organisation membership.
+- Send the exact configured `WEB_ORIGIN` as the `Origin` header on mutations. Use JSON bodies where listed. API responses include `X-Request-Id`.
+- Success uses `{"data": ...}`, with `meta.nextCursor` on paginated routes. Errors use `{"error":{"code":"...","message":"..."},"requestId":"..."}`. Dates are ISO 8601. Monetary values in sandbox totals use minor units.
+- A new request or reply returns `202`. An exact idempotent replay returns `200`. `400` indicates invalid input, `401` unauthenticated, `403` an origin or permission denial, `404` an unavailable resource, `409` a stale revision or incompatible state, `429` rate limiting, and `503` an unavailable dependency.
+- Request intake, replies, stakeholder claims and manual follow-ups require a UUID `Idempotency-Key`. Product and patch approvals bind decisions to a revision and digest.
 
-Phase 3 adds `GET /engineering/approvals` and `POST /requests/:id/patches/:patchId/decision` for engineers and administrators in the request organisation. Decisions carry `{ digest, revision, decision }`. Request detail includes patch proposals, tool evidence and the local review artifact. Staff detail access applies to requests in their organisation with a patch record. The sandbox service exposes `/api/v1/collections`, `payments`, `logs`, `totals`, `directory`, `policy`, `calling` and the fixed aggregation `source` on loopback.
+## Identity and requests
 
-Phase 4 uses `GET /product/requests` and `GET /product/requests/:id` for product artifacts that the caller has access to. The owner or reviewer grants same-organisation access with `POST /product/requests/:id/stakeholders` and an email. Participants submit `{ topic, section, statement, revision }` to `POST /product/requests/:id/claims` with a UUID `Idempotency-Key`. Product managers and admins resolve a conflict at `POST /product/requests/:id/conflicts/:conflictId/decision` with a selected claim, reason and revision. They approve or reject a version at `POST /product/requests/:id/versions/:versionId/decision` with a digest, revision and reason. Open conflicts or stale versions return `409`. An exact replay by the same reviewer returns the original ticket count.
-
-Phase 5 exposes `GET /knowledge/documents`, `GET /knowledge/versions/:id` and `GET /knowledge/search?query=…&kind=…`. Knowledge administrators use `POST /knowledge/documents` and `POST /knowledge/versions/:id/reindex` to enqueue indexing. The workflow API uses `GET /workflow/requests/:id` and scoped mutation subroutes for `assignment`, `follow-ups`, `tickets/:ticketId`, `validate`, `resolve`, `reopen` and `feedback`. Resolution confirmation carries the request revision, proof ID, digest and reason. Feedback reviewers use `GET /workflow/feedback` and `POST /workflow/feedback/:id/review`. Recipient notifications are listed at `GET /notifications` and acknowledged at `POST /notifications/:id/read`.
-
-## Contract
-
-Successful responses use `{ data, meta? }` with an optional cursor for lists. Errors use `{ error: { code, message, details? }, requestId }`. The API returns `X-Request-Id`, uses ISO 8601 UTC timestamps and validates every mutation. Use cursor pagination and bounded filters. Request creation returns `201`. Agent-triggering mutations that enqueue work return `202`. Use `401` for unauthenticated access, `403` for prohibited actions on visible resources, `404` for invisible resources, `409` for stale revisions, conflicts or idempotency mismatches, and `429` for rate limits. Expose safe validation errors in `400` responses.
-
-Require `Idempotency-Key` on creates, message submission, approvals and other repeatable writes. Artifact-sensitive mutations include an expected version or hash. The worker resolves permissions from data at dispatch. Poll request detail and timeline with React Query while active, using a cursor to fetch recent changes.
-
-| Method and route | Request and response | Authorization |
+| Method and path | Inputs and result | Scope |
 | --- | --- | --- |
-| `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Email/password login, session cookie, session termination, current membership | Login is public and rate-limited. Others use cookie identity. |
-| `GET /users`, `PATCH /users/:id/membership` | Scoped directory and audited role or active-state changes | Admin for membership management. |
-| `GET /overview`, `GET /requests`, `POST /requests`, `GET /requests/:id` | Scoped counts, filters and pagination, intake body, current state and revision | Requester sees owned or shared requests. Assigned staff and scoped admin can see relevant requests. |
-| `GET /requests/:id/conversations`, `POST /requests/:id/conversations`, `GET /conversations/:id/messages`, `POST /conversations/:id/messages` | Session lists, create session, messages and asynchronous user reply | Scoped request participants and assigned staff. |
-| `GET /requests/:id/workflow`, `GET /requests/:id/classifications`, `GET /requests/:id/contexts` | Timeline cursor, classification history, facts, assumptions, open questions and evidence links | Scoped request access. |
-| `GET /requests/:id/investigations`, `GET /requests/:id/tool-executions`, `GET /investigations/:id/artifacts` | Hypotheses, sanitized results, diffs, review and escalation reports | Assigned engineering staff and admin. Requesters receive scoped summaries in the timeline. |
-| `GET /requests/:id/prds`, `GET /prds/:id/versions/:version`, `GET /prds/:id/conflicts`, `POST /conflicts/:id/decisions` | Versioned PRDs, sources and conflicts. Decisions include disposition, affected version and reason. | Scoped product staff decide. Participants may read shared product material. |
-| `GET /requests/:id/tickets`, `PATCH /tickets/:id` | Ticket list, status, dependencies, version and acceptance evidence. Ticket creation is an approved workflow action. | Scoped product or engineering staff mutate. Requesters see progress summaries. |
-| `GET /approvals`, `POST /approvals/:id/decisions` | Pending and past approvals. Decision includes approve/reject, reason, artifact version and hash. | Policy checks per-action capability and separation of duties where required. |
-| `POST /requests/:id/reopen`, `POST /requests/:id/feedback`, `POST /feedback/:id/review` | Reason, supporting evidence and optional validation artifact link. Review marks whether feedback is reusable with explicit provenance. | Scoped requester/staff submit. An authorized reviewer validates feedback. |
-| `GET /knowledge/search`, `GET /knowledge/documents/:id`, `POST /knowledge/documents` | Scoped search, source versions and metadata. Ingestion takes UTF-8 content and identifiers and schedules embedding. | Scoped members read. Admin ingests. |
-| `GET /notifications`, `PATCH /notifications/:id` | List and mark own notifications read | Recipient only. |
-| `GET /audit`, `GET /evaluations` | Audit events, errors, latency, model usage and stored evaluation runs | Admin. Evaluation runner uses a dedicated service identity in demo/test modes. |
-| `GET /sandbox/status`, `GET /sandbox/collections`, `GET /sandbox/agents`, `POST /sandbox/reproductions` | Synthetic sandbox status, fixture-backed results and a typed reproduction request | Signed-in users with sandbox access. Reset is a local seed command outside the public API. |
-| `GET /health/live`, `GET /health/ready` | Minimal service state. Provider availability recorded separately from database readiness. | Health checks expose minimal public metadata. |
+| GET `/health/live`, `/health/ready` | Process liveness or PostgreSQL and Redis readiness | Public |
+| POST `/auth/login` | `{email,password}`, returns identity and sets cookie | Public, rate limited |
+| GET `/auth/me` | Current identity, role and organisation | Authenticated |
+| POST `/auth/logout` | Revokes the active session | Cookie and origin |
+| GET `/users?cursor=` | Read-only member directory, 50 per page | Organisation admin |
+| GET `/workspace/overview` | Owned or assigned work, recent activity, unread and role-scoped review counts | Member |
+| GET `/requests?cursor=` | Owned or assigned requests, 50 per page | Member |
+| POST `/requests` | `{content}`, queues initial work and returns request ID, conversation ID and revision | Member |
+| GET `/requests/:id` | Request, conversations, messages, notes, classification revisions, evidence and patch reports | Owner, assignee or same-org patch reviewer for a request with patches |
+| POST `/requests/:id/conversations` | `{content,revision}`, creates a new conversation with its first reply | Request owner |
+| POST `/conversations/:id/messages` | `{content,revision}`, appends to an existing conversation | Request owner |
 
-## Implemented Phase 6 reads
+## Engineering and product review
 
-Paths below are relative to `/api/v1`. The existing design table above includes planned routes.
+| Method and path | Inputs and result | Scope |
+| --- | --- | --- |
+| GET `/engineering/approvals` | Pending patch candidates | Engineer or admin |
+| POST `/requests/:id/patches/:patchId/decision` | `{digest,revision,decision}` with `approve` or `reject`; approval queues an isolated test run | Same-org engineer or admin, independent of requester |
+| GET `/requests/:id/tool-history?cursor=` | Tool intents, results, tests and reviews, 30 per page | Same as request detail |
+| GET `/product/requests` | Product documents visible to the caller. `?review=pending` filters the reviewer queue | Owner, assignee, invited stakeholder or product reviewer |
+| GET `/product/requests/:id` | Claims, conflicts, immutable PRD versions, evidence and tickets | Same as product list |
+| POST `/product/requests/:id/stakeholders` | `{email}` invites a current member | Owner or product reviewer |
+| POST `/product/requests/:id/claims` | `{topic,section,statement,revision}` records attributed input | Visible product participant or reviewer |
+| POST `/product/requests/:id/conflicts/:conflictId/decision` | `{claimId,reason,revision}` records the chosen existing claim | Product manager or admin |
+| POST `/product/requests/:id/versions/:versionId/decision` | `{digest,revision,decision,reason}` with `approve` or `reject`. Approval creates local tickets in the same transaction | Product manager or admin |
+| GET `/tickets?status=&cursor=` | Tickets from approved versions, status filter and 30 per page | Same as product visibility |
 
-| Route | Response and scope |
+## Delivery, knowledge and audit
+
+| Method and path | Inputs and result | Scope |
+| --- | --- | --- |
+| GET `/workflow/requests/:id` | Ownership, follow-ups, resolution history and available operations | Owner, assignee, applicable reviewer or admin |
+| POST `/workflow/requests/:id/assignment` | `{revision,email}`, with `null` to clear assignment | Owner or admin |
+| POST `/workflow/requests/:id/follow-ups` | `{revision,reason,dueAt}` with timezone offset | Owner, assignee or admin |
+| POST `/workflow/requests/:id/tickets/:ticketId` | Ticket `{revision,status,blocker,evidence}`. Blocked requires a blocker, done requires evidence | Authorised ticket tracker |
+| POST `/workflow/requests/:id/validate` | `{revision}`, prepares a resolution proof from current evidence | Authorised reviewer or owner according to workflow state |
+| POST `/workflow/requests/:id/resolve` | `{revision,resolutionId,digest,reason}` confirms a current proof | Request owner |
+| POST `/workflow/requests/:id/reopen` | `{revision,reason}` preserves history and opens a new revision | Request owner |
+| POST `/workflow/requests/:id/feedback` | `{revision,message}`, records feedback and attaches it to a confirmed resolution when one exists | Owner or assignee |
+| GET `/workflow/feedback` | Pending feedback | Product manager or admin |
+| POST `/workflow/feedback/:id/review` | `{decision,reason}`, approval publishes reviewed knowledge | Product manager or admin |
+| GET `/notifications` | Recipient notifications | Recipient |
+| POST `/notifications/:id/read` | Marks a recipient notification read | Recipient |
+| GET `/knowledge/documents`, `/knowledge/versions/:id` | Document catalog and pinned source text | Organisation member |
+| GET `/knowledge/search?query=&kind=&limit=` | Sources with version, excerpt, offset, score and semantic or lexical mode | Organisation member |
+| POST `/knowledge/documents` | `{key,title,kind,content,sourceUrl}` queues indexing, or returns an exact duplicate | Admin |
+| POST `/knowledge/versions/:id/reindex` | Requeues an existing index job where eligible | Admin |
+| GET `/audit?group=&cursor=` | Organisation workflow metadata, 30 per page. Groups are `workflow`, `tools`, `product`, `failures` and `model` | Admin |
+
+Cursors belong to the caller's current scope and filter. The audit and tool-history projections expose safe fields, including recorded model usage and duration when available. Investigation tool outputs are visible on authorised request detail.
+
+## Private sandbox API
+
+The worker accesses a private loopback service at port 4101. Its read-only routes use the `/api/v1` prefix.
+
+| Path | Query and purpose |
 | --- | --- |
-| `GET /workspace/overview` | Counts, recent requests and recent workflow activity for requests the member owns or is assigned. Unread follow-ups are recipient-scoped. Review counts depend on the caller’s grants. |
-| `GET /requests/:id/tool-history?cursor=` | Recorded tool intent, result, test and review events. Uses the same visibility rule as request detail. |
-| `GET /product/requests?review=pending` | Product-reviewer queue for PRD approvals and open requirement conflicts in the caller’s organisation. |
-| `GET /tickets?status=&cursor=` | Approved-version tickets using product-document visibility. Each result identifies its originating version and indicates whether it is historical. |
-| `GET /audit?group=&cursor=` | Administrator-only workflow events for the caller’s organisation. Supported groups are `workflow`, `tools`, `product` `failures` and `model`. |
+| `/health/live`, `/health/ready` | Service and sandbox database status |
+| `/collections`, `/payments`, `/logs` | `date=YYYY-MM-DD` for dashboard totals, synthetic rows and calculation logs |
+| `/totals`, `/directory`, `/policy`, `/source` | Overall totals, synthetic directory, policy and fixed aggregation source |
+| `/calling` | `localTime=HH:mm` returns effective calling restriction |
 
-Tickets and event history return 30 records per page with `meta.nextCursor`. Cursors are scoped to the same access rules and filters as the page. Audit and tool history project recorded event metadata and approved scalar detail fields, including recorded durations and model token counts when available. Investigation evidence and exact-version approvals use their existing scoped APIs.
-
-Implement domain routes incrementally with shared schemas. Generate or maintain an OpenAPI description from implemented contracts before submission. Registered tool calls from public routes, such as sandbox reproduction, pass through the same central permission and validation gateway as workflow and background calls. Clients have no raw tool execution endpoint.
+There is no public HTTP endpoint for arbitrary tool execution, code changes or data queries. The worker registry is the execution boundary. Evaluation runs are available as repository artifacts and through the runner command in the README.
