@@ -95,6 +95,7 @@ function Prd({ version, data, identity, pending, decide }: {
   const sources = [...new Set([...body.evidenceIds, ...body.successMetrics.flatMap(metric =>
     [metric.baseline?.sourceId, metric.target?.sourceId].filter(id => id !== undefined))])];
   const excerpts = data.evidence.filter(message => sources.includes(message.id));
+  const knowledge = data.knowledge.filter(hit => sources.includes(hit.chunkId));
   const label = approved ? (current ? 'Approved' : 'Previously approved') : version.decision ? 'Changes requested' : current ? 'Draft' : 'Superseded draft';
   return <details className="intake-card" open={version.version === data.versions[0]?.version}>
     <summary>Version {version.version} · {label}</summary>
@@ -128,6 +129,10 @@ function Prd({ version, data, identity, pending, decide }: {
     <TextList title="Assumptions" items={body.assumptions} />
     {excerpts.length > 0 && <section><h4>Conversation evidence</h4><ul>
       {excerpts.map(message => <li key={message.id}>{message.content}</li>)}
+    </ul></section>}
+    {knowledge.length > 0 && <section><h4>Knowledge evidence</h4><ul>
+      {knowledge.map(hit => <li key={hit.chunkId}><Link to={`/knowledge?source=${hit.versionId}`}>{hit.title} · Version {hit.version}</Link>
+        <p>{hit.excerpt}</p></li>)}
     </ul></section>}
     <section><h4>Stakeholder statements in this version</h4>
       {version.requirements.length === 0 && <p className="muted">No separately submitted statements.</p>}

@@ -25,16 +25,18 @@ const db = createDatabase(config.DATABASE_URL);
 const redis = createRedis(config.REDIS_URL);
 const app = createApp(config, { db, redis }, { namespace: slug, maxAttempts: 50 });
 const cookies: Record<string, string> = {};
+let organisationId: string;
 
 beforeAll(async () => {
   if (redis.status !== 'ready') await once(redis, 'ready');
   const passwordHash = await hashPassword(password);
-  await db.organisation.create({ data: { slug, name: 'Synthetic product team', memberships: { create:
+  const organisation = await db.organisation.create({ data: { slug, name: 'Synthetic product team', memberships: { create:
     Object.entries(emails).map(([name, email]) => ({
       role: (name === 'reviewer' ? 'PRODUCT_MANAGER' : 'REQUESTER') as Role,
       user: { create: { email, name, passwordHash } },
     })),
   } } });
+  organisationId = organisation.id;
   for (const [name, email] of Object.entries(emails)) {
     const response = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password }).expect(200);
     cookies[name] = response.header['set-cookie']?.[0]?.split(';')[0] ?? '';
@@ -97,11 +99,15 @@ function workerWith(...script: ((ctx: DecisionContext, input: ModelInput) => unk
     return { output: { action: step(JSON.parse(input.context), input) } };
   });
   const provider: ModelProvider = { name: 'scripted-product-decisions', generate };
-  return { worker: createWorker(db, provider, undefined, { product: true }), generate };
+  return { worker: createWorker(db, provider, undefined, { product: true, organisationId }), generate };
 }
 
 async function drain(worker: ReturnType<typeof workerWith>['worker']) {
-  for (let step = 0; step < 8; step++) if (!await worker.tick()) return;
+  for (let step = 0; step < 8; step++) {
+    const queued = await db.agentJob.count({ where: { status: { not: 'DONE' }, request: { organisationId } } });
+    if (!queued) return;
+    await expect.poll(() => worker.tick(), { timeout: 2500 }).toBe(true);
+  }
   throw new Error('Product worker did not pause.');
 }
 

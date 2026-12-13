@@ -1,4 +1,4 @@
-import { conflictResolutionInput, emailSchema, prdContent, prdDecisionInput, stakeholderInput } from '@agent/contracts';
+import { conflictResolutionInput, emailSchema, knowledgeResults, prdContent, prdDecisionInput, stakeholderInput } from '@agent/contracts';
 import type { Identity, WorkStatus } from '@agent/contracts';
 import type { Prisma, PrismaClient } from '@agent/database';
 import { Router, type RequestHandler, type Response } from 'express';
@@ -118,12 +118,23 @@ export function productRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
       where: { requestId: request.id, id: { in: [...sourceIds] }, speaker: 'HUMAN' },
       select: { id: true, content: true }, orderBy: { revision: 'asc' },
     });
+    const calls = await db.workEvent.findMany({
+      where: { requestId: request.id, kind: 'TOOL', payload: { path: ['name'], equals: 'search_knowledge' } },
+      select: { payload: true }, orderBy: { revision: 'desc' }, take: 60,
+    });
+    const knowledge = new Map<string, z.infer<typeof knowledgeResults>[number]>();
+    for (const call of calls) {
+      const parsed = knowledgeResults.safeParse((call.payload as Prisma.JsonObject).output);
+      if (!parsed.success) continue;
+      for (const hit of parsed.data) if (sourceIds.has(hit.chunkId)) knowledge.set(hit.chunkId, hit);
+    }
     return outcome(res, {
       requestId: request.id, title: request.title, status: request.status, revision: request.revision,
       canReview, canContribute: true, canInvite: canReview || request.ownerId === actor.id,
       canReadConversation: request.ownerId === actor.id,
       canTrackTickets: hasPermission(actor.role, 'tickets:track') && (canReview || [request.ownerId, request.assigneeId].includes(actor.id)),
       claims: claimSnapshots(document.claims), conflicts: document.conflicts, versions: document.versions, evidence,
+      knowledge: [...knowledge.values()].slice(0, 60),
     });
   });
 

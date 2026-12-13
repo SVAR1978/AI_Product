@@ -122,13 +122,14 @@ export function lifecycleRoutes(db: PrismaClient, redis: Redis, auth: RequestHan
       if (row.revision !== input.data.revision) return 'STALE';
       if (row.status === 'RESOLVED') return 'INVALID_STATE';
       const dueAt = new Date(input.data.dueAt);
-      const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
-      if (dueAt.getTime() < clock!.now.getTime() - 5000 || dueAt.getTime() > clock!.now.getTime() + 30 * 86_400_000) return 'INVALID_STATE';
       const existing = await tx.followUp.findUnique({
         where: { requestId_revision_key: { requestId: row.id, revision: row.revision, key: `manual:${key.data}` } },
       });
       if (existing && (existing.reason !== input.data.reason || existing.dueAt.getTime() !== dueAt.getTime())) return 'STALE';
-      const followUp = existing ?? await scheduleFollowUp(tx, row, { key: `manual:${key.data}`, actorId: actor.id, reason: input.data.reason, dueAt });
+      if (existing) return { id: existing.id, status: existing.status };
+      const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
+      if (dueAt.getTime() < clock!.now.getTime() - 5000 || dueAt.getTime() > clock!.now.getTime() + 30 * 86_400_000) return 'INVALID_STATE';
+      const followUp = await scheduleFollowUp(tx, row, { key: `manual:${key.data}`, actorId: actor.id, reason: input.data.reason, dueAt });
       return { id: followUp.id, status: followUp.status };
     });
     return respond(res, result, 202);

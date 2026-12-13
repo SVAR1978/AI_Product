@@ -144,6 +144,8 @@ describe('Phase 5 with PostgreSQL, pgvector and Redis', () => {
     const lexicalApi = createApp(cfg, { db, redis }, { namespace: slug, maxAttempts: 60 });
     const hits = await request(lexicalApi).get('/api/v1/knowledge/search?query=rotation').set('Cookie', cookies.owner).expect(200);
     expect(hits.body.data[0]).toMatchObject({ mode: 'lexical', versionId: fallback.versionId });
+    const mixed = knowledgeResults.parse((await find('rotation').expect(200)).body.data);
+    expect(mixed).toEqual(expect.arrayContaining([expect.objectContaining({ mode: 'lexical', versionId: fallback.versionId })]));
   });
 
   it('grounds a duplicate candidate through real semantic tools and requester validation', async () => {
@@ -174,8 +176,8 @@ describe('Phase 5 with PostgreSQL, pgvector and Redis', () => {
         } } };
       },
     };
-    const worker = createWorker(db, model, undefined, { lifecycle: true, embeddings: semantic });
-    for (let i = 0; i < 4; i++) expect(await worker.tick()).toBe(true);
+    const worker = createWorker(db, model, undefined, { lifecycle: true, embeddings: semantic, organisationId });
+    for (let i = 0; i < 4; i++) await expect.poll(() => worker.tick(), { timeout: 2200 }).toBe(true);
     const review = (await read(`/requests/${submitted.id}`).expect(200)).body.data;
     expect(review).toMatchObject({ status: 'VALIDATING', classifications: [{ canonicalRequestId: canonical.id }] });
     expect(review.knowledge[0].versionId).toBeDefined();

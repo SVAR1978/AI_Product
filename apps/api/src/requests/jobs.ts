@@ -26,13 +26,17 @@ export interface JobLease {
   turnSteps: number;
 }
 
-export async function claimJob(db: PrismaClient): Promise<JobLease | undefined> {
+export async function claimJob(db: PrismaClient, organisationId?: string): Promise<JobLease | undefined> {
   const token = randomUUID();
   const [job] = await db.$queryRaw<JobLease[]>`
     WITH candidate AS (
       SELECT id FROM "AgentJob"
-      WHERE (status = 'QUEUED' AND "availableAt" <= clock_timestamp())
-         OR (status = 'RUNNING' AND "leaseUntil" <= clock_timestamp())
+      WHERE ((status = 'QUEUED' AND "availableAt" <= clock_timestamp() + interval '1 millisecond')
+         OR (status = 'RUNNING' AND "leaseUntil" <= clock_timestamp()))
+        AND (${organisationId ?? null}::uuid IS NULL OR EXISTS (
+          SELECT 1 FROM "WorkRequest" r WHERE r.id = "AgentJob"."requestId"
+            AND r."organisationId" = ${organisationId ?? null}::uuid
+        ))
       ORDER BY "availableAt", id
       LIMIT 1 FOR UPDATE SKIP LOCKED
     )
@@ -100,7 +104,7 @@ async function loadContext(db: PrismaClient, requestId: string, revision: number
 }
 
 export function createWorker(db: PrismaClient, provider?: ModelProvider, collection?: Omit<CollectionServices, 'runTests'>,
-  options: { product?: boolean; lifecycle?: boolean; embeddings?: EmbeddingProvider } = {}) {
+  options: { product?: boolean; lifecycle?: boolean; embeddings?: EmbeddingProvider; organisationId?: string } = {}) {
   const run = createOrchestrator(provider);
 
   async function persist(lease: JobLease, outcome: StepOutcome) {
@@ -321,7 +325,7 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
 
   return {
     async tick() {
-      const lease = await claimJob(db);
+      const lease = await claimJob(db, options.organisationId);
       if (!lease) return false;
       try {
         await process(lease);

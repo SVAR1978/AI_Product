@@ -99,6 +99,8 @@ export async function publishKnowledgeIndex(
 }
 
 export async function searchKnowledge(db: PrismaClient, organisationId: string, query: Query, provider?: EmbeddingProvider) {
+  let semantic: z.infer<typeof knowledgeResults> = [];
+  let rankedModel: string | null = null;
   if (provider) {
     // Only query the service when this organisation has vectors for the configured model and filter.
     const [indexed] = await db.$queryRaw<{ exists: boolean }[]>`
@@ -120,7 +122,8 @@ export async function searchKnowledge(db: PrismaClient, organisationId: string, 
             AND (${query.kind}::text IS NULL OR v.kind::text = ${query.kind}) AND c."embeddingModel" = ${provider.model}
             AND c.embedding IS NOT NULL
           ORDER BY c.embedding <=> ${vector}::vector, c.id LIMIT ${query.limit}`;
-        return knowledgeResults.parse(rows);
+        semantic = knowledgeResults.parse(rows);
+        rankedModel = provider.model;
       }
     }
   }
@@ -132,9 +135,13 @@ export async function searchKnowledge(db: PrismaClient, organisationId: string, 
       JOIN "KnowledgeDocument" d ON d.id = v."documentId"
     WHERE d."organisationId" = ${organisationId}::uuid AND v.current AND v.status = 'READY'
       AND (${query.kind}::text IS NULL OR v.kind::text = ${query.kind})
+      AND (${rankedModel}::text IS NULL OR c.embedding IS NULL OR c."embeddingModel" IS DISTINCT FROM ${rankedModel})
       AND to_tsvector('simple', c.content || ' ' || v.title) @@ plainto_tsquery('simple', ${query.query})
     ORDER BY score DESC, c.id LIMIT ${query.limit}`;
-  return knowledgeResults.parse(rows);
+  const lexical = knowledgeResults.parse(rows);
+  // Scores from cosine similarity and text rank are incomparable.
+  return Array.from({ length: query.limit }, (_, index) => [semantic[index], lexical[index]])
+    .flat().filter(hit => hit !== undefined).slice(0, query.limit);
 }
 
 export async function knowledgeForRevision(db: PrismaClient | Prisma.TransactionClient, requestId: string, revision: number) {

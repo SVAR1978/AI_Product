@@ -39,6 +39,7 @@ const pool = new pg.Pool({ connectionString: sandboxUrl.href });
 const platform = createApp(config, { db, redis }, { namespace: slug, maxAttempts: 30 });
 let server: Server;
 let address: string;
+let organisationId: string;
 let ownerCookie: string;
 let engineerCookie: string;
 
@@ -50,10 +51,11 @@ async function login(email: string) {
 beforeAll(async () => {
   if (redis.status !== 'ready') await once(redis, 'ready');
   const passwordHash = await hashPassword(password);
-  await db.organisation.create({ data: { slug, name: 'Synthetic investigation test', memberships: { create: [
+  const organisation = await db.organisation.create({ data: { slug, name: 'Synthetic investigation test', memberships: { create: [
     { role: 'REQUESTER', user: { create: { email: owner, name: 'Requester', passwordHash } } },
     { role: 'ENGINEER', user: { create: { email: engineer, name: 'Engineer', passwordHash } } },
   ] } } });
+  organisationId = organisation.id;
   await initializeCollection(pool);
   const sandbox = createSandbox(() => pool.query('SELECT 1'), collectionRepository(pool, await sandboxAssets()));
   server = sandbox.listen(0, '127.0.0.1');
@@ -110,7 +112,7 @@ function operator(date: string, candidates: Rule[]) {
       } } };
     },
   };
-  return createWorker(db, provider, collectionServices(address));
+  return createWorker(db, provider, collectionServices(address), { organisationId });
 }
 
 async function start(date: string, observed: number, expected: number) {
@@ -130,7 +132,11 @@ function decide(id: string, patch: { id: string; digest: string; revision: numbe
 }
 
 async function drain(worker: ReturnType<typeof operator>) {
-  for (let step = 0; step < 14; step++) if (!await worker.tick()) return;
+  for (let step = 0; step < 14; step++) {
+    const queued = await db.agentJob.count({ where: { status: { not: 'DONE' }, request: { organisationId } } });
+    if (!queued) return;
+    await expect.poll(() => worker.tick(), { timeout: 2500 }).toBe(true);
+  }
   throw new Error('Workflow did not reach a durable pause.');
 }
 

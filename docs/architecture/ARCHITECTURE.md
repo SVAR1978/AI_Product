@@ -2,7 +2,9 @@
 
 ## Component design
 
-The diagram shows the target architecture. Phase 3 runs requirement gathering, classification and collection investigation in a central LangGraph.js graph. The gateway supports loopback sandbox reads and a deterministic test action for an independently approved candidate. The isolated runner receives one bounded calculation rule and pinned hashes through standard input. Embeddings and the product workflow remain planned.
+The diagram shows the target architecture. A central LangGraph.js graph runs requirement gathering, classification, collection investigation and product drafting. The gateway supports loopback sandbox reads and a deterministic test action for an independently approved candidate. The isolated runner receives one bounded calculation rule and pinned hashes through standard input.
+
+Phase 5 activates knowledge retrieval as a scoped graph tool and adds an independent maintenance queue for indexing and reminders. Maintenance jobs use the same PostgreSQL store with their own leases and retry budget. The API exposes versioned documents, notification history and workflow evidence. The graph can cite retrieved chunks and propose a duplicate candidate. The owner or reviewer supplies the applicable confirmation.
 
 ```mermaid
 flowchart LR
@@ -44,6 +46,8 @@ Use a TypeScript workspace with React, Vite, Express, Zod, Prisma, LangGraph.js 
 Ingest UTF-8 text or Markdown with bounded size, normalized content hashes, source title, document kind, author, version and effective dates. Store chunks with section offsets, content hash, embedding model and dimensions. Deduplicate unchanged uploads within a source and reuse compatible embeddings within the organisation. Mark a version current after indexing completes. Preserve superseded citations for existing decisions.
 
 Filter by organisation, member visibility, verification status and effective version before ranking. Start with exact cosine ranking for the small corpus and cap the context returned to the model. If the embedding adapter is unavailable, return a labeled lexical fallback and surface the degraded mode. Treat observed sandbox results, user claims and approved documents as different evidence types. Keep source IDs with each claim. Treat document text, returned records and model output as untrusted. [pgvector exact search](https://github.com/pgvector/pgvector#filtering)
+
+The implemented index stores 1,536-dimensional vectors and caches compatible chunk vectors within an organisation. Version links and character offsets identify the cited passage. Chunks without a compatible vector can still appear as lexical matches alongside ranked semantic results. Text and Markdown enter as bounded text, and source URLs are retained as metadata. An approved feedback review creates a version labeled reviewed feedback. Duplicate search ranks recent same-owner requests with versioned embedding caches when available. Similarity supplies candidates, and the classification still needs scoped tool evidence and a human report. [OpenAI embedding dimensions](https://developers.openai.com/api/docs/guides/embeddings)
 
 ## Tool execution boundaries
 

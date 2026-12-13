@@ -10,6 +10,8 @@ Phase 3 adds `PatchProposal` with immutable candidate inputs, evidence IDs, appr
 
 Phase 4 adds a `ProductDocument` lineage per product request, explicit `ProductParticipant` access, immutable `ProductClaim` statements, paired `ProductConflict` records and an append-only `ConflictResolution` for each pair. A `PrdVersion` stores the structured content and copies the selected claims as an attributed snapshot. A version has at most one `PrdDecision`, and `EngineeringTicket` is unique per version and functional requirement. The request row lock serializes product input and approvals. The version decision and its tickets share one transaction. A data migration resumes legacy product handoffs at their original revision.
 
+Phase 5 adds `KnowledgeDocument`, `KnowledgeVersion`, `KnowledgeChunk`, `RequestSearchEntry`, `RequestFeedback`, `FollowUp`, `MaintenanceJob`, `Notification`, and `ResolutionRecord`. A document row lock protects version numbers and publication order. Chunk vectors are pinned to the embedding model, and request vectors are cached against the source-text hash. The maintenance job is unique per kind and subject. Notification delivery and its recipient record commit together, with a unique job ID to prevent duplicates. Ticket revisions protect status and blocker updates; resolution digests bind to exact ticket or investigation evidence.
+
 ```mermaid
 erDiagram
     ORGANISATION ||--o{ MEMBERSHIP : grants

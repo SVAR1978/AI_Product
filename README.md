@@ -10,6 +10,8 @@ Phase 3 adds a synthetic Collection Management System and an engineering investi
 
 Phase 4 adds product intake, versioned PRDs, stakeholder claims and conflict decisions. An authorized approval creates local engineering tickets for the exact reviewed PRD version.
 
+Phase 5 adds document ingestion, attributed search, reviewed feedback, duplicate candidates, ticket tracking and resolution confirmation. A separate PostgreSQL-backed maintenance queue indexes documents and delivers requester reminders.
+
 ## Run locally
 
 Prerequisites are Node.js 22.12 or later, npm, and a running Docker engine with Compose v2. Use a recent Node 22 or 24 LTS release for local development.
@@ -61,6 +63,14 @@ As the requester, report that the dashboard for **2026-03-31** shows four transa
 Submit a feature or enhancement through **Requests**. Use the conversation to answer product questions. Open **Product** to see the generated PRD, grant access to another organisation member, or submit an attributed requirement. Use a shared topic such as `report_access` for related statements.
 
 The product-manager account can resolve conflicts and approve or reject the current version. A later statement makes any earlier draft ineligible for approval, and unresolved conflicts block new tickets. Approved versions and their tickets remain visible in history. [Phase 4 demo](docs/demo/PHASE_4.md)
+
+### Search knowledge and manage delivery
+
+Use **Knowledge** to search indexed text and Markdown and inspect the exact cited version. Administrators can ingest documents and reindex existing versions. Product managers and administrators can review stakeholder feedback for publication to the organisation’s knowledge base. **Inbox** shows due follow-ups.
+
+Use the **Workflow** section of a request to assign an owner, schedule a reminder, validate the current evidence, confirm a resolution, or reopen the request. Approved product versions expose ticket status, blockers, dependencies and completion evidence. A reopened request preserves earlier decisions and confirmations. [Phase 5 demo](docs/demo/PHASE_5.md)
+
+`KNOWLEDGE_EMBEDDINGS=disabled` uses PostgreSQL lexical search. To enable semantic search, set `KNOWLEDGE_EMBEDDINGS=openai` with a valid `OPENAI_API_KEY`, restart the API and worker, and reindex existing documents. Indexing and search send relevant text to the configured embedding provider. The default model uses 1,536 dimensions and the database ranks vectors by cosine distance. [OpenAI embedding configuration](https://developers.openai.com/api/docs/guides/embeddings)
 
 ## Verify the foundation
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ticketStatus } from './knowledge.js';
+import { knowledgeHit, ticketStatus } from './knowledge.js';
 
 export const productKey = z.string().min(2).max(60).regex(/^[a-z][a-z0-9_]*$/);
 export const productSections = z.enum(['functional_requirements', 'non_functional_requirements', 'constraints', 'success_metrics', 'scope', 'other']);
@@ -52,6 +52,7 @@ export const productView = z.object({
   canReview: z.boolean(), canContribute: z.boolean(), canInvite: z.boolean(), canReadConversation: z.boolean(), canTrackTickets: z.boolean(),
   claims: z.array(claimView),
   evidence: z.array(z.object({ id: z.uuid(), content: z.string() })),
+  knowledge: z.array(knowledgeHit).max(60),
   conflicts: z.array(z.object({
     id: z.uuid(), leftId: z.uuid(), rightId: z.uuid(), section: productSections, rationale: z.string(),
     resolution: z.object({ chosenClaimId: z.uuid(), reviewerName: z.string(), reason: z.string() }).nullable(),

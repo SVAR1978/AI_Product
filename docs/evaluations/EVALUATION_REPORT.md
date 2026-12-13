@@ -57,3 +57,16 @@ Chrome verified the standalone dashboard against both seeded dates at a 390 px v
 | Chrome smoke check | At 390 px viewport the reviewer approved a seeded draft, saw its ticket, and the requester then submitted a conflicting claim. The UI displayed the conflict and kept the prior ticket visible as historical. |
 
 The product workflow tests use scripted model decisions. The PRD and ticket records and the HTTP verdicts are real. Live PRD generation is outside this run. [Recorded product demo](../demo/PHASE_4.md)
+
+## Phase 5 verification
+
+| Check | Actual result |
+| --- | --- |
+| Migration, type check and production build | Passed. The Phase 5 PostgreSQL migration installed the vector columns and durable workflow records. Vite emitted its existing annotation and bundle-size warnings. |
+| Unit and integration suites | 19 unit tests passed, and the 29-test integration suite passed twice consecutively after the queue timing and test scope fixes. Tests used real PostgreSQL with pgvector, Redis, REST routes and deterministic embedding and model fixtures. |
+| Knowledge and duplicate candidates | The test ranked a paraphrase against scoped current vectors, returned source versions and offsets, hid a foreign organisation’s documents, and preserved explicit access to a superseded version. A duplicate candidate reached resolution only after owner confirmation. |
+| Background retries and persistence | A transient indexing failure requeued the job. An expired lease was reclaimed by a new worker instance. A repeated follow-up job produced exactly one notification, and a failed embedding credential yielded a labeled lexical source. |
+| Ticket and resolution integrity | Verified assignment, blockers and prerequisites, rejected a stale proof after ticket evidence changed, confirmed the fresh proof, reviewed feedback and reopened at revision 2 while preserving the confirmed resolution. |
+| Chrome smoke check | A synthetic document was submitted in the browser, indexed by the running worker, found by lexical search and opened through its source-version link. Inbox navigation and a 390 px viewport were verified. |
+
+Live OpenAI semantic quality was outside this run. Vector ranking was exercised by pgvector with deterministic embeddings. The [Phase 5 demonstration](../demo/PHASE_5.md) includes the recorded workflow checks.

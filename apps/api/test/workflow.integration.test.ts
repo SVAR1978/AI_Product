@@ -25,6 +25,8 @@ const cfg = readConfig({
 });
 const db = createDatabase(cfg.DATABASE_URL);
 const redis = createRedis(cfg.REDIS_URL);
+let organisationId: string;
+const scopedWorker = (provider?: ModelProvider) => createWorker(db, provider, undefined, { organisationId });
 const app = createApp(cfg, { db, redis }, { namespace: slug, maxAttempts: 30 });
 let cookie: string;
 let otherCookie: string;
@@ -37,11 +39,12 @@ async function signIn(email: string) {
 beforeAll(async () => {
   if (redis.status !== 'ready') await once(redis, 'ready');
   const passwordHash = await hashPassword(password);
-  await db.organisation.create({ data: {
+  const organisation = await db.organisation.create({ data: {
     slug, name: 'Synthetic workflow testing', memberships: { create: [primaryEmail, otherEmail].map(email => ({
       role: 'REQUESTER', user: { create: { email, passwordHash, name: email } },
     })) },
   } });
+  organisationId = organisation.id;
   [cookie, otherCookie] = await Promise.all([signIn(primaryEmail), signIn(otherEmail)]);
 });
 
@@ -94,8 +97,8 @@ describe('persistent request workflows', () => {
         kind: 'FACT', slot: 'affected_report', value: 'Membership totals', sourceId: ctx.messages[0]!.id,
       }], summary: 'The requester reported changed membership totals.',
     }));
-    const worker = createWorker(db, discovery.provider);
-    expect(await worker.tick()).toBe(true);
+    const worker = scopedWorker(discovery.provider);
+    await expect.poll(() => worker.tick(), { timeout: 2000 }).toBe(true);
     expect(await worker.tick()).toBe(false);
     expect(discovery.generate).toHaveBeenCalledOnce();
     const waiting = (await details(id).expect(200)).body.data;
@@ -116,9 +119,9 @@ describe('persistent request workflows', () => {
         }],
       };
     }, ctx => classify(ctx, 'BUG'));
-    const resumed = createWorker(db, investigation.provider);
-    expect(await resumed.tick()).toBe(true);
-    expect(await resumed.tick()).toBe(true);
+    const resumed = scopedWorker(investigation.provider);
+    await expect.poll(() => resumed.tick(), { timeout: 2000 }).toBe(true);
+    await expect.poll(() => resumed.tick(), { timeout: 2000 }).toBe(true);
     const classified = (await details(id).expect(200)).body.data;
     expect(classified).toMatchObject({ revision: 2, status: 'INVESTIGATING' });
     expect(classified.conversations).toHaveLength(2);
@@ -131,9 +134,9 @@ describe('persistent request workflows', () => {
       expect(ctx.notes.some(note => note.value === 'March 31')).toBe(true);
       return classify(ctx, 'CONFIGURATION_OR_OPERATIONAL_ISSUE');
     });
-    const reviser = createWorker(db, reclassification.provider);
-    expect(await reviser.tick()).toBe(true);
-    expect(await reviser.tick()).toBe(true);
+    const reviser = scopedWorker(reclassification.provider);
+    await expect.poll(() => reviser.tick(), { timeout: 2000 }).toBe(true);
+    await expect.poll(() => reviser.tick(), { timeout: 2000 }).toBe(true);
     const revised = (await details(id).expect(200)).body.data;
     expect(revised.classifications.map((item: { category: string }) => item.category))
       .toEqual(['CONFIGURATION_OR_OPERATIONAL_ISSUE', 'BUG']);
@@ -142,7 +145,7 @@ describe('persistent request workflows', () => {
 
   it('authorizes related-request evidence, hides other owners, and lets the model select a product handoff', async () => {
     const other = (await submit('A different owner’s private request.', randomUUID(), otherCookie).expect(202)).body.data;
-    const unavailable = createWorker(db);
+    const unavailable = scopedWorker();
     await unavailable.tick();
     await details(other.id).expect(404);
     await reply(`/api/v1/conversations/${other.conversationId}/messages`, 'An unauthorized reply', 1).expect(404);
@@ -154,8 +157,8 @@ describe('persistent request workflows', () => {
       expect(candidates.some(candidate => candidate.id === other.id || candidate.id === product.id)).toBe(false);
       return classify(ctx, 'NEW_FEATURE');
     });
-    const worker = createWorker(db, decisions.provider);
-    for (let i = 0; i < 3; i++) expect(await worker.tick()).toBe(true);
+    const worker = scopedWorker(decisions.provider);
+    for (let i = 0; i < 3; i++) await expect.poll(() => worker.tick(), { timeout: 2000 }).toBe(true);
     const result = (await details(product.id).expect(200)).body.data;
     expect(result).toMatchObject({ status: 'DRAFTING_PRD', classifications: [{ category: 'NEW_FEATURE' }] });
     expect(await db.workEvent.count({ where: { requestId: product.id, kind: 'TOOL' } })).toBe(1);
@@ -177,7 +180,7 @@ describe('persistent request workflows', () => {
     const detail = (await details(first.id).expect(200)).body.data;
     expect(detail.messages).toHaveLength(2);
     expect(await db.agentJob.count({ where: { requestId: first.id, status: 'QUEUED' } })).toBe(1);
-    await createWorker(db).tick();
+    await scopedWorker().tick();
   });
 
   it('feeds a denied tool verdict back into the next decision without exposing tool evidence', async () => {
@@ -186,18 +189,21 @@ describe('persistent request workflows', () => {
       expect(ctx).toMatchObject({ toolAttempted: true, toolFailure: 'TOOL_UNAVAILABLE', toolEvidence: null });
       return classify(ctx, 'PENDING_INVESTIGATION');
     });
-    const worker = createWorker(db, decisions.provider);
-    for (let i = 0; i < 3; i++) expect(await worker.tick()).toBe(true);
+    const worker = scopedWorker(decisions.provider);
+    for (let i = 0; i < 3; i++) await expect.poll(() => worker.tick(), { timeout: 2000 }).toBe(true);
     const result = (await details(submitted.id).expect(200)).body.data;
     expect(result).toMatchObject({ status: 'INVESTIGATING', classifications: [{ category: 'PENDING_INVESTIGATION' }] });
   });
 
   it('reclaims an expired job and escalates an unconfigured provider without writing a fake answer', async () => {
     const data = (await submit('This request will exercise lease recovery only.').expect(202)).body.data;
-    const old = await claimJob(db);
-    expect(old?.requestId).toBe(data.id);
+    let old: Awaited<ReturnType<typeof claimJob>>;
+    await expect.poll(async () => {
+      old ??= await claimJob(db, organisationId);
+      return old?.requestId;
+    }, { timeout: 2000 }).toBe(data.id);
     await db.agentJob.update({ where: { id: old!.id }, data: { leaseUntil: new Date(0) } });
-    await createWorker(db).tick();
+    await scopedWorker().tick();
     const result = (await details(data.id).expect(200)).body.data;
     expect(result).toMatchObject({ status: 'ESCALATED', lastFailure: 'MODEL_NOT_CONFIGURED' });
     expect(result.messages).toHaveLength(1);
@@ -210,7 +216,7 @@ describe('persistent request workflows', () => {
     let releaseProvider!: () => void;
     const started = new Promise<void>(resolve => { signalStarted = resolve; });
     const released = new Promise<void>(resolve => { releaseProvider = resolve; });
-    const worker = createWorker(db, { name: 'delayed-test', async generate() {
+    const worker = scopedWorker({ name: 'delayed-test', async generate() {
       signalStarted();
       await released;
       return { output: { action: ready() } };
@@ -226,13 +232,13 @@ describe('persistent request workflows', () => {
     const fresh = (await details(data.id).expect(200)).body.data;
     expect(fresh).toMatchObject({ revision: 2, status: 'GATHERING_CONTEXT', classifications: [] });
     expect(await db.workEvent.count({ where: { requestId: data.id, revision: 1, kind: 'DECISION' } })).toBe(0);
-    await createWorker(db).tick();
+    await scopedWorker().tick();
   });
 
   it('bounds transient provider retries and records the failure', async () => {
     const data = (await submit('A report from a worker that may lose its provider connection.').expect(202)).body.data;
     const generate = vi.fn(async () => { throw new ProviderFailure('MODEL_UNAVAILABLE', true); });
-    const worker = createWorker(db, { name: 'outage-test', generate });
+    const worker = scopedWorker({ name: 'outage-test', generate });
     for (let i = 0; i < 3; i++) {
       await expect.poll(() => worker.tick(), { timeout: 2000 }).toBe(true);
       await db.agentJob.updateMany({ where: { requestId: data.id, status: 'QUEUED' }, data: { availableAt: new Date(0) } });
