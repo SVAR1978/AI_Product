@@ -12,6 +12,7 @@ import { principal, requirePermission } from './rbac.js';
 import { loginRateLimiter } from './redis.js';
 import { requestRoutes } from './requests/routes.js';
 import { engineeringRoutes } from './engineering/routes.js';
+import { productRoutes } from './product/routes.js';
 
 export function createApp(
   config: ApiConfig,
@@ -52,6 +53,7 @@ export function createApp(
   api.use('/auth', auth.router);
   api.use(requestRoutes(db, redis, auth.authenticate, rateLimit.namespace));
   api.use(engineeringRoutes(db, auth.authenticate));
+  api.use(productRoutes(db, redis, auth.authenticate, rateLimit.namespace));
   api.get('/users', auth.authenticate, requirePermission('users:read'), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const input = z.strictObject({ cursor: z.uuid().optional() }).safeParse(req.query);

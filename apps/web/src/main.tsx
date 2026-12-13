@@ -7,6 +7,7 @@ import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useNavigate } fr
 import { ApiError, getDirectory, getSession, sessionKey, signIn, signOut } from './api.js';
 import { RequestDetail, Requests } from './requests.js';
 import { ApprovalQueue } from './engineering.js';
+import { ProductDetail, ProductQueue } from './product.js';
 import './styles.css';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -101,6 +102,7 @@ function Workspace({ identity }: { identity: Identity }) {
       cache.removeQueries({ queryKey: ['directory'] });
       cache.removeQueries({ queryKey: ['requests'] });
       cache.removeQueries({ queryKey: ['engineering'] });
+      cache.removeQueries({ queryKey: ['product'] });
       cache.setQueryData(sessionKey, null);
       navigate('/login', { replace: true });
     },
@@ -116,6 +118,7 @@ function Workspace({ identity }: { identity: Identity }) {
         <nav aria-label="Workspace navigation">
           <NavLink to="/" end>Workspace</NavLink>
           <NavLink to="/requests">Requests</NavLink>
+          <NavLink to="/product/requests">Product</NavLink>
           {(identity.role === 'ENGINEER' || identity.role === 'ADMIN') && <NavLink to="/engineering/approvals">Patch approvals</NavLink>}
           {identity.role === 'ADMIN' && <NavLink to="/users">User directory</NavLink>}
         </nav>
@@ -139,6 +142,8 @@ function Workspace({ identity }: { identity: Identity }) {
             <Route path="requests" element={<Requests key={identity.id} identity={identity} />} />
             <Route path="requests/:id" element={<RequestDetail identity={identity} />} />
             <Route path="engineering/approvals" element={<ApprovalQueue identity={identity} />} />
+            <Route path="product/requests" element={<ProductQueue identity={identity} />} />
+            <Route path="product/requests/:id" element={<ProductDetail identity={identity} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

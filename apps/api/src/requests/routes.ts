@@ -95,6 +95,7 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
       ] },
       select: {
         id: true, ownerId: true, title: true, status: true, revision: true, updatedAt: true,
+        product: { select: { id: true } },
         conversations: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, createdAt: true } },
         messages: { orderBy: [{ revision: 'asc' }, { speaker: 'asc' }, { createdAt: 'asc' }],
           select: { id: true, conversationId: true, revision: true, speaker: true, content: true, createdAt: true } },
@@ -110,7 +111,7 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
       },
     });
     if (!request) return sendError(res, 404, 'NOT_FOUND', 'This request is unavailable.');
-    const { events, ownerId, ...data } = request;
+    const { events, ownerId, product, ...data } = request;
     const last = events[0];
     const code = last?.revision === request.revision && last.payload && typeof last.payload === 'object' && 'code' in last.payload
       ? last.payload.code : null;
@@ -124,7 +125,7 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 80,
       select: { id: true, revision: true, kind: true, payload: true },
     });
-    res.json({ data: { ...data, engineering, isOwner: ownerId === actor.id,
+    res.json({ data: { ...data, engineering, hasProduct: !!product, isOwner: ownerId === actor.id,
       canReview: ownerId !== actor.id && hasPermission(actor.role, 'patches:review'),
       lastFailure: typeof code === 'string' ? code : null, failureReason: typeof reason === 'string' ? reason : null } });
   });
@@ -164,7 +165,12 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
         const conversationId = mode === 'new'
           ? (await tx.conversation.create({ data: { requestId: request.id }, select: { id: true } })).id : id.data;
         const next = revision + 1;
-        await tx.workRequest.update({ where: { id: request.id }, data: { revision: next, status: 'GATHERING_CONTEXT' } });
+        const product = await tx.productDocument.findUnique({
+          where: { requestId: request.id },
+          select: { conflicts: { where: { resolution: null }, take: 1, select: { id: true } } },
+        });
+        const status = product ? (product.conflicts.length ? 'CONFLICT_DETECTED' : 'DRAFTING_PRD') : 'GATHERING_CONTEXT';
+        await tx.workRequest.update({ where: { id: request.id }, data: { revision: next, status } });
         await tx.workMessage.create({ data: {
           requestId: request.id, conversationId, revision: next, speaker: 'HUMAN', content, clientKey: key.data,
         } });
@@ -173,7 +179,7 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
         await tx.patchProposal.updateMany({
           where: { requestId: request.id, status: { in: ['PENDING', 'APPROVED'] } }, data: { status: 'CANCELLED' },
         });
-        await tx.agentJob.create({ data: { requestId: request.id, conversationId, revision: next } });
+        if (status !== 'CONFLICT_DETECTED') await tx.agentJob.create({ data: { requestId: request.id, conversationId, revision: next } });
         await tx.workEvent.create({ data: {
           requestId: request.id, revision: next, step: 0, kind: 'REPLY', payload: { conversationId, mode },
         } });

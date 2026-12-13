@@ -32,3 +32,4 @@ export const directorySchema = z.array(directoryEntrySchema);
 
 export * from './requests.js';
 export * from './engineering.js';
+export * from './product.js';

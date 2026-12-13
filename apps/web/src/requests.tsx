@@ -14,7 +14,11 @@ const statuses: Record<WorkStatus, string> = {
   AWAITING_PATCH_APPROVAL: 'Awaiting sandbox patch approval',
   TESTING: 'Running isolated tests',
   AWAITING_REVIEW: 'Verified candidate ready for review',
-  DRAFTING_PRD: 'Product requirements queued for handoff',
+  DRAFTING_PRD: 'Drafting product requirements',
+  AWAITING_PRD_APPROVAL: 'Awaiting PRD approval',
+  CONFLICT_DETECTED: 'Stakeholder conflict needs a decision',
+  PRODUCT_CHANGES_REQUESTED: 'PRD changes requested',
+  TRACKING_DELIVERY: 'PRD approved and tickets created',
   VALIDATING: 'Awaiting validation',
   ESCALATED: 'Needs attention',
 };
@@ -31,7 +35,7 @@ const listResponse = z.object({
 });
 const submitted = z.object({ data: z.object({ id: z.uuid(), conversationId: z.uuid(), revision: z.number() }) });
 const active = (status: WorkStatus) => [
-  'GATHERING_CONTEXT', 'CLASSIFYING', 'INVESTIGATING', 'AWAITING_PATCH_APPROVAL', 'TESTING',
+  'GATHERING_CONTEXT', 'CLASSIFYING', 'INVESTIGATING', 'AWAITING_PATCH_APPROVAL', 'TESTING', 'DRAFTING_PRD', 'AWAITING_PRD_APPROVAL',
 ].includes(status);
 
 function useSubmissionKey() {
@@ -135,6 +139,7 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
     <section className="intake">
       <Link to="/requests">All requests</Link>
       <h1>{data.title}</h1>
+      {data.hasProduct && <Link to={`/product/requests/${id}`}>Open product requirements</Link>}
       <p className="muted" role="status">{statuses[data.status]}</p>
       {data.lastFailure && <p className="error" role="alert">
         {data.lastFailure === 'MODEL_NOT_CONFIGURED' ? 'The worker needs a configured model provider. You can add information after setup.' :

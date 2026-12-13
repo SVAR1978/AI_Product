@@ -5,6 +5,7 @@ import { classification, investigation, requirementGathering } from './modules.j
 import { ProviderFailure, type ModelProvider, type ModelResult } from './provider.js';
 import { relatedRequestsTool, type RelatedOutput, type ToolResult } from './tools.js';
 import { DeadlineExceeded, withDeadline } from './deadline.js';
+import { productInstructions, validatePrd, type ProductContext } from './product.js';
 
 type Classification = Extract<Decision, { type: 'classify' }>;
 export interface DecisionContext {
@@ -21,6 +22,7 @@ export interface DecisionContext {
   toolFailure: string | null;
   engineering?: { evidence: { id: string; name: string; output: unknown }[];
     attemptedTools: string[]; tests: { id: string; report: unknown }[] };
+  product?: ProductContext;
 }
 
 export type StepOutcome =
@@ -82,7 +84,19 @@ function validateInvestigation(context: DecisionContext, action: Decision): stri
 function validate(context: DecisionContext, action: Decision): string | undefined {
   if (context.phase === 'INVESTIGATING' && action.type !== 'ask') return validateInvestigation(context, action);
   const human = new Map(context.messages.filter(message => message.speaker === 'HUMAN').map(message => [message.id, message]));
-  if (context.phase === 'GATHERING_CONTEXT' || context.phase === 'INVESTIGATING') {
+  if (context.phase === 'DRAFTING_PRD' && action.type !== 'ask') {
+    if (!context.product) return 'PRODUCT_CONTEXT_UNAVAILABLE';
+    const claims = context.product.claims;
+    if (action.type === 'flag_product_conflict') {
+      return action.leftId !== action.rightId && [action.leftId, action.rightId].every(id => claims.some(claim => claim.id === id))
+        ? undefined : 'UNKNOWN_CONFLICT_SOURCE';
+    }
+    if (action.type !== 'draft_product_prd') return 'ACTION_OUTSIDE_PHASE';
+    const sources = new Map([...human.values()].map(message => [message.id, message.content]));
+    for (const claim of claims) sources.set(claim.id, claim.statement);
+    return validatePrd(action.content, claims.map(claim => claim.id), sources);
+  }
+  if (context.phase === 'GATHERING_CONTEXT' || context.phase === 'INVESTIGATING' || context.phase === 'DRAFTING_PRD') {
     if (action.type !== 'ask' && action.type !== 'ready') return 'ACTION_OUTSIDE_PHASE';
     if (action.notes.some(note => !human.has(note.sourceId))) return 'UNKNOWN_CONTEXT_SOURCE';
     if (action.type === 'ask') {
@@ -148,7 +162,7 @@ export function createOrchestrator(provider?: ModelProvider) {
       try {
         result = await withDeadline(12_000, signal => provider.generate({
           instructions: rejection ? `${instructions} Repair the previous decision. Validation rejected it with code ${rejection}.` : instructions,
-          context: payload, schema, signal,
+          context: payload, schema, signal, maxOutputTokens: context.phase === 'DRAFTING_PRD' ? 3500 : undefined,
         }));
       } catch (error) {
         const providerError = error instanceof DeadlineExceeded ? new ProviderFailure('MODEL_TIMEOUT', true) : error;
@@ -175,6 +189,7 @@ export function createOrchestrator(provider?: ModelProvider) {
     .addNode('requirements', current => propose(current, requirementGathering))
     .addNode('classification', current => propose(current, classification))
     .addNode('investigation', current => propose(current, investigation))
+    .addNode('product', current => propose(current, productInstructions))
     .addNode('test_candidate', async ({ services }) => ({
       outcome: { kind: 'tool', name: 'run_collection_tests', result: await services.executeTool('run_collection_tests', {}) } satisfies StepOutcome,
     }))
@@ -189,17 +204,21 @@ export function createOrchestrator(provider?: ModelProvider) {
           : action.type === 'gather' ? 'GATHERING_CONTEXT'
             : action.type === 'propose_collection_patch' ? 'AWAITING_PATCH_APPROVAL'
               : action.type === 'investigation_escalate' ? 'ESCALATED'
-                : action.type === 'confirm_operational_policy' ? 'VALIDATING' : routeForCategory[action.category];
+                : action.type === 'confirm_operational_policy' ? 'VALIDATING'
+                  : action.type === 'flag_product_conflict' ? 'CONFLICT_DETECTED'
+                    : action.type === 'draft_product_prd' ? 'AWAITING_PRD_APPROVAL' : routeForCategory[action.category];
       return { outcome: { kind: 'decision', action, status } satisfies StepOutcome };
     })
     .addConditionalEdges(START, ({ context }) => context.phase === 'GATHERING_CONTEXT' ? 'requirements'
       : context.phase === 'CLASSIFYING' ? 'classification'
         : context.phase === 'TESTING' ? 'test_candidate'
+          : context.phase === 'DRAFTING_PRD' && context.product ? 'product'
           : context.phase === 'INVESTIGATING' && context.engineering ? 'investigation' : END,
-    ['requirements', 'classification', 'investigation', 'test_candidate', END])
+    ['requirements', 'classification', 'investigation', 'product', 'test_candidate', END])
     .addConditionalEdges('requirements', current => current.action ? 'apply' : END, ['apply', END])
     .addConditionalEdges('classification', current => current.action ? 'apply' : END, ['apply', END])
     .addConditionalEdges('investigation', current => current.action ? 'apply' : END, ['apply', END])
+    .addConditionalEdges('product', current => current.action ? 'apply' : END, ['apply', END])
     .addEdge('test_candidate', END)
     .addEdge('apply', END)
     .compile();

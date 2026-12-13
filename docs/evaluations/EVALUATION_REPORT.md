@@ -43,3 +43,17 @@ The integration suite injects scripted model outputs. It exercises the real grap
 The deterministic demonstrations use scripted model decisions. The evidence and runner verdicts are captured in the [Phase 3 demo](../demo/PHASE_3.md).
 
 Chrome verified the standalone dashboard against both seeded dates at a 390 px viewport. A separate live-model probe using the configured credential received HTTP 401 `invalid_api_key` from OpenAI before a model decision. The workspace reports this as a credential error. The verified engineering demonstrations used the scripted model adapter and completed every sandbox and runner operation.
+
+## Phase 4 verification
+
+| Check | Actual result |
+| --- | --- |
+| Type check and production build | Passed. Vite reported its existing annotation and bundle-size warnings. |
+| Unit and integration suites | 17 unit tests and 25 integration tests passed. Product integration tests used the real graph, REST API, PostgreSQL and Redis. Phase 3 regression tests still exercised the isolated Docker runner. |
+| Contextual product intake | The graph asked who prepares a monthly report and retained a sourced 20-minute baseline. An unsupported numeric claim was rejected and repaired. |
+| Conflict and version history | A contradictory stakeholder statement blocked approval with HTTP 409. Both original claims remained visible. After an authorized conflict decision, the next version had zero tickets until fresh approval. The prior version, approval and ticket remained identical to the historical record. |
+| Ticket exactly once | Concurrent approval replays each returned the same one-ticket result. A rejected draft generated zero tickets. |
+| Legacy migration | A synthetic Phase 3 request parked in `DRAFTING_PRD` received a product lineage and its original job was requeued without changing revision. |
+| Chrome smoke check | At 390 px viewport the reviewer approved a seeded draft, saw its ticket, and the requester then submitted a conflicting claim. The UI displayed the conflict and kept the prior ticket visible as historical. |
+
+The product workflow tests use scripted model decisions. The PRD and ticket records and the HTTP verdicts are real. Live PRD generation is outside this run. [Recorded product demo](../demo/PHASE_4.md)

@@ -1,0 +1,29 @@
+{
+  "status": "TRACKING_DELIVERY",
+  "versions": [
+    {
+      "version": 2,
+      "approved": true,
+      "tickets": 1,
+      "requirements": [
+        {
+          "author": "stakeholder",
+          "statement": "All agents may download the monthly customer report."
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "approved": true,
+      "tickets": 1,
+      "requirements": [
+        {
+          "author": "owner",
+          "statement": "Only managers may download the monthly customer report."
+        }
+      ]
+    }
+  ],
+  "conflictingApprovalHttpStatus": 409,
+  "previousVersionPreserved": true
+}

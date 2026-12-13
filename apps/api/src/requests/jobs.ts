@@ -6,6 +6,7 @@ import { collectionRule, reproduction } from '@agent/contracts';
 import { hasPermission } from '../rbac.js';
 import { finishTests, getEngineeringContext, proposePatch } from '../engineering/patches.js';
 import { runCandidate } from '../engineering/sandbox.js';
+import { loadProductContext, recordConflict, storeDraft } from '../product/documents.js';
 
 const maxAttempts = 3;
 const maxTurnSteps = 12;
@@ -95,7 +96,8 @@ async function loadContext(db: PrismaClient, requestId: string, revision: number
   };
 }
 
-export function createWorker(db: PrismaClient, provider?: ModelProvider, collection?: Omit<CollectionServices, 'runTests'>) {
+export function createWorker(db: PrismaClient, provider?: ModelProvider, collection?: Omit<CollectionServices, 'runTests'>,
+  options: { product?: boolean } = {}) {
   const run = createOrchestrator(provider);
 
   async function persist(lease: JobLease, outcome: StepOutcome) {
@@ -133,7 +135,8 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
         }
       } else if (outcome.kind === 'decision') {
         next = outcome.status;
-        again = next === 'CLASSIFYING' || next === 'GATHERING_CONTEXT' || (next === 'INVESTIGATING' && !!collection);
+        again = next === 'CLASSIFYING' || next === 'GATHERING_CONTEXT' || (next === 'INVESTIGATING' && !!collection)
+          || (next === 'DRAFTING_PRD' && !!options.product);
         const { action } = outcome;
         if (action.type === 'ask' || action.type === 'ready') {
           if (action.notes.length) await tx.intakeNote.createMany({
@@ -150,6 +153,22 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
         if (action.type === 'classify') {
           const { type: _type, ...classification } = action;
           await tx.classificationRevision.create({ data: { ...classification, requestId: request.id, revision: lease.revision } });
+          if (next === 'DRAFTING_PRD' && options.product) {
+            await tx.productDocument.upsert({
+              where: { requestId: request.id }, create: { requestId: request.id }, update: {},
+            });
+          }
+        }
+        if (action.type === 'draft_product_prd') {
+          const draft = await storeDraft(tx, request, action.content);
+          next = draft.status;
+          if ('code' in draft) await record('FAILURE', { code: draft.code });
+          if ('id' in draft) await record('PRD_DRAFTED', { versionId: draft.id, version: draft.version, digest: draft.digest });
+        }
+        if (action.type === 'flag_product_conflict') {
+          const document = await tx.productDocument.findUniqueOrThrow({ where: { requestId: request.id }, select: { id: true } });
+          const conflict = await recordConflict(tx, document.id, action.leftId, action.rightId, action.section, action.rationale);
+          await record('PRODUCT_CONFLICT_DETECTED', { conflictId: conflict.id, leftId: conflict.leftId, rightId: conflict.rightId });
         }
         if (action.type === 'propose_collection_patch') next = await proposePatch(tx, base, action);
         if (action.type === 'investigation_escalate') {
@@ -200,6 +219,10 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
     }
     const context = await loadContext(db, request.id, lease.revision, request.status, request.summary);
     if (request.status === 'INVESTIGATING' && collection) context.engineering = await getEngineeringContext(db, request.id, lease.revision);
+    if (request.status === 'DRAFTING_PRD' && options.product) {
+      const document = await db.productDocument.findUnique({ where: { requestId: request.id }, select: { id: true } });
+      if (document) context.product = await loadProductContext(db, document.id);
+    }
     const scope = { requestId: request.id, organisationId: request.organisationId, ownerId: request.ownerId };
     const patch = request.status === 'TESTING' ? await db.patchProposal.findFirst({
       where: { requestId: request.id, revision: request.revision, status: 'APPROVED' },

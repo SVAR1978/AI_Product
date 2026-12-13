@@ -67,6 +67,10 @@ enum WorkStatus {
   TESTING
   AWAITING_REVIEW
   DRAFTING_PRD
+  AWAITING_PRD_APPROVAL
+  CONFLICT_DETECTED
+  PRODUCT_CHANGES_REQUESTED
+  TRACKING_DELIVERY
   VALIDATING
   ESCALATED
 }
@@ -118,6 +122,7 @@ model WorkRequest {
   events         WorkEvent[]
   jobs           AgentJob[]
   patches        PatchProposal[]
+  product        ProductDocument?
 
   @@unique([organisationId, ownerId, intakeKey])
   @@index([organisationId, ownerId, updatedAt])
@@ -245,4 +250,115 @@ model PatchProposal {
   @@unique([requestId, ordinal])
   @@unique([requestId, digest])
   @@index([status, createdAt])
+}
+
+model ProductDocument {
+  id           String               @id @default(uuid()) @db.Uuid
+  requestId    String               @unique @db.Uuid
+  request      WorkRequest          @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  participants ProductParticipant[]
+  claims       ProductClaim[]
+  versions     PrdVersion[]
+  conflicts    ProductConflict[]
+}
+
+model ProductParticipant {
+  documentId String          @db.Uuid
+  userId     String          @db.Uuid
+  document   ProductDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, userId])
+  @@index([userId])
+}
+
+model ProductClaim {
+  id          String          @id @default(uuid()) @db.Uuid
+  documentId  String          @db.Uuid
+  authorId    String          @db.Uuid
+  authorName  String
+  clientKey   String          @db.Uuid
+  revision    Int
+  topic       String
+  section     String
+  statement   String
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  document    ProductDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  leftPairs   ProductConflict[] @relation("LeftClaim")
+  rightPairs  ProductConflict[] @relation("RightClaim")
+
+  @@unique([documentId, id])
+  @@unique([documentId, authorId, clientKey])
+  @@index([documentId, topic])
+}
+
+model ProductConflict {
+  id           String             @id @default(uuid()) @db.Uuid
+  documentId   String             @db.Uuid
+  leftId       String             @db.Uuid
+  rightId      String             @db.Uuid
+  section      String
+  rationale    String
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  document     ProductDocument    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  left         ProductClaim       @relation("LeftClaim", fields: [documentId, leftId], references: [documentId, id])
+  right        ProductClaim       @relation("RightClaim", fields: [documentId, rightId], references: [documentId, id])
+  resolution   ConflictResolution?
+
+  @@unique([documentId, leftId, rightId])
+}
+
+model ConflictResolution {
+  id             String          @id @default(uuid()) @db.Uuid
+  conflictId     String          @unique @db.Uuid
+  chosenClaimId  String          @db.Uuid
+  decidedBy      String          @db.Uuid
+  reviewerName   String
+  reason         String
+  revision       Int
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  conflict       ProductConflict @relation(fields: [conflictId], references: [id], onDelete: Cascade)
+}
+
+model PrdVersion {
+  id          String          @id @default(uuid()) @db.Uuid
+  documentId  String          @db.Uuid
+  version     Int
+  revision    Int
+  digest      String
+  content     Json
+  requirements Json
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  document    ProductDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  decision    PrdDecision?
+  tickets     EngineeringTicket[]
+
+  @@unique([documentId, version])
+  @@unique([documentId, revision])
+}
+
+model PrdDecision {
+  id           String     @id @default(uuid()) @db.Uuid
+  versionId    String     @unique @db.Uuid
+  approved     Boolean
+  decidedBy    String     @db.Uuid
+  reviewerName String
+  reason       String
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  version      PrdVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+}
+
+model EngineeringTicket {
+  id                  String     @id @default(uuid()) @db.Uuid
+  versionId           String     @db.Uuid
+  requirementKey      String
+  title               String
+  description         String
+  userStory           String
+  acceptanceCriteria  String[]
+  dependencyKeys      String[]
+  priority            String
+  createdAt           DateTime   @default(now()) @db.Timestamptz(3)
+  version             PrdVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, requirementKey])
 }

@@ -8,6 +8,8 @@ Phase 2 adds `WorkRequest`, `Conversation`, `WorkMessage`, `IntakeNote`, `Classi
 
 Phase 3 adds `PatchProposal` with immutable candidate inputs, evidence IDs, approval actor and test report. Each request permits two distinct candidates. Policy findings can append a second classification within the same intake revision. The sandbox has separate customer, agent, payment and calculation log tables. Duplicate transfer references are deliberate fixtures and have distinct row IDs.
 
+Phase 4 adds a `ProductDocument` lineage per product request, explicit `ProductParticipant` access, immutable `ProductClaim` statements, paired `ProductConflict` records and an append-only `ConflictResolution` for each pair. A `PrdVersion` stores the structured content and copies the selected claims as an attributed snapshot. A version has at most one `PrdDecision`, and `EngineeringTicket` is unique per version and functional requirement. The request row lock serializes product input and approvals. The version decision and its tickets share one transaction. A data migration resumes legacy product handoffs at their original revision.
+
 ```mermaid
 erDiagram
     ORGANISATION ||--o{ MEMBERSHIP : grants

@@ -6,7 +6,7 @@ export const workCategorySchema = z.enum([
 ]);
 
 export const workStatusSchema = z.enum([
-  'GATHERING_CONTEXT', 'CLASSIFYING', 'AWAITING_INFORMATION', 'INVESTIGATING', 'AWAITING_PATCH_APPROVAL', 'TESTING', 'AWAITING_REVIEW', 'DRAFTING_PRD', 'VALIDATING', 'ESCALATED',
+  'GATHERING_CONTEXT', 'CLASSIFYING', 'AWAITING_INFORMATION', 'INVESTIGATING', 'AWAITING_PATCH_APPROVAL', 'TESTING', 'AWAITING_REVIEW', 'DRAFTING_PRD', 'AWAITING_PRD_APPROVAL', 'CONFLICT_DETECTED', 'PRODUCT_CHANGES_REQUESTED', 'TRACKING_DELIVERY', 'VALIDATING', 'ESCALATED',
 ]);
 export type WorkStatus = z.infer<typeof workStatusSchema>;
 
@@ -38,6 +38,7 @@ export const workDetailSchema = workListItemSchema.extend({
   classifications: z.array(classificationSchema.extend({ id: z.uuid(), revision: z.number() })),
   isOwner: z.boolean(),
   canReview: z.boolean(),
+  hasProduct: z.boolean(),
   engineering: z.array(z.object({
     id: z.uuid(), revision: z.number(), kind: z.string(), payload: z.unknown(),
   })),

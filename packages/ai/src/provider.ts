@@ -5,6 +5,7 @@ export interface ModelInput {
   context: string;
   schema: unknown;
   signal: AbortSignal;
+  maxOutputTokens?: number;
 }
 
 export interface ModelResult {
@@ -36,14 +37,14 @@ const responseSchema = z.object({
 export function openAiProvider(apiKey: string, model: string, fetcher: typeof fetch = fetch): ModelProvider {
   return {
     name: `openai:${model}`,
-    async generate({ instructions, context, schema, signal }) {
+    async generate({ instructions, context, schema, signal, maxOutputTokens = 1800 }) {
       let response: Awaited<ReturnType<typeof fetch>>;
       try {
         response = await fetcher('https://api.openai.com/v1/responses', {
           method: 'POST',
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model, instructions, input: context, store: false, max_output_tokens: 1800,
+            model, instructions, input: context, store: false, max_output_tokens: maxOutputTokens,
             text: { format: { type: 'json_schema', name: 'workflow_decision', strict: true, schema } },
           }),
           signal,

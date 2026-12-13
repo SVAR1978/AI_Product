@@ -8,6 +8,8 @@ Phase 2 adds a central LangGraph.js orchestrator with requirement-gathering and 
 
 Phase 3 adds a synthetic Collection Management System and an engineering investigation workflow. The worker can gather evidence, propose a typed collection correction and submit an independently approved candidate to an isolated Docker test runner.
 
+Phase 4 adds product intake, versioned PRDs, stakeholder claims and conflict decisions. An authorized approval creates local engineering tickets for the exact reviewed PRD version.
+
 ## Run locally
 
 Prerequisites are Node.js 22.12 or later, npm, and a running Docker engine with Compose v2. Use a recent Node 22 or 24 LTS release for local development.
@@ -53,6 +55,12 @@ Sign in and open **Requests**. Submit a brief problem statement. If the worker a
 Open [Collection Management System](http://127.0.0.1:4101) for daily and overall totals, payment records, agent productivity, policy and calculation logs. Seed data is installed automatically in the sandbox database. Run `npm run sandbox:reset` to reset local synthetic payments and logs.
 
 As the requester, report that the dashboard for **2026-03-31** shows four transactions and 3,800 minor units when you expect two and 2,200. Open **Patch approvals** with the engineer account to review the evidence and approve a candidate for isolated testing. The request shows the actual test report and local review artifact. [Phase 3 demo](docs/demo/PHASE_3.md)
+
+### Review a product request
+
+Submit a feature or enhancement through **Requests**. Use the conversation to answer product questions. Open **Product** to see the generated PRD, grant access to another organisation member, or submit an attributed requirement. Use a shared topic such as `report_access` for related statements.
+
+The product-manager account can resolve conflicts and approve or reject the current version. A later statement makes any earlier draft ineligible for approval, and unresolved conflicts block new tickets. Approved versions and their tickets remain visible in history. [Phase 4 demo](docs/demo/PHASE_4.md)
 
 ## Verify the foundation
 

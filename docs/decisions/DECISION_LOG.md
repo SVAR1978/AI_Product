@@ -1,6 +1,6 @@
 # Decision log
 
-D02 records the user's mandatory architecture and has an initial Phase 2 implementation. D01 and D04 have Phase 1 foundations. D11–D14 record Phase 1 implementation decisions. D15–D17 record Phase 2 choices.
+D02 records the user's mandatory architecture. D11–D20 record implementation choices across Phases 1–4.
 
 | ID | Decision and context | Alternatives considered | Selected approach and trade-off |
 | --- | --- | --- | --- |
@@ -22,3 +22,5 @@ D02 records the user's mandatory architecture and has an initial Phase 2 impleme
 | D16 | Support model replacement and validate every decision | Coupling routing to one SDK; parse free-form model text | **Implemented in Phase 2.** Use a provider interface and OpenAI Responses structured output adapter. Validate the output again with Zod and deterministic phase, scope and evidence guards. Scripted providers exercise the same path in tests. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) |
 | D17 | Offer scoped duplicate evidence before knowledge ingestion is available | Search all requests; infer duplicates from wording | **Implemented in Phase 2.** The gateway lists up to five recent requests for the current owner and organisation. Duplicate decisions need a real candidate and supporting evidence. Semantic discovery remains Phase 5 work. |
 | D18 | Make candidate execution reproducible and bounded | General source editor; local shell tests | **Implemented in Phase 3.** A fixed Docker harness receives a typed collection rule and baseline hashes. It executes without networking or host mounts, and only the authorized worker can dispatch it. Reviews are local artifacts. [Docker container settings](https://docs.docker.com/reference/cli/docker/container/run/) |
+| D19 | Preserve approved product scope through conflicting input | Edit the current PRD in place; rely on model confidence to choose a winner | **Implemented in Phase 4.** Versioned PRDs and attributed claims remain immutable. Same-topic differences block immediately, and the product model can flag conflicts across topics. Only an authorized human decision chooses an existing statement. |
+| D20 | Tie engineering tickets to the approved product scope | Let the model create tickets before review; delegate creation to a separate background task | **Implemented in Phase 4.** Map validated requirements and acceptance criteria to local tickets in the approval transaction. The request revision check and unique keys protect against stale or duplicate generation. |
