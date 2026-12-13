@@ -2,7 +2,7 @@
 
 ## Component design
 
-The diagram shows the target architecture. Phase 2 runs the browser app, Express API, private sandbox service, PostgreSQL and Redis, plus a workflow worker with a central LangGraph.js graph. Redis enforces shared sign-in and intake budgets. The worker uses one configured OpenAI adapter through a provider interface. Requirement gathering and classification are active modules. The gateway registers one read-only related-request lookup. Embeddings, sandbox adapters and later workflow modules are planned.
+The diagram shows the target architecture. Phase 3 runs requirement gathering, classification and collection investigation in a central LangGraph.js graph. The gateway supports loopback sandbox reads and a deterministic test action for an independently approved candidate. The isolated runner receives one bounded calculation rule and pinned hashes through standard input. Embeddings and the product workflow remain planned.
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,7 @@ Filter by organisation, member visibility, verification status and effective ver
 
 ## Tool execution boundaries
 
-The central gateway is the sole entry point to registered tools, including calls initiated by model proposals, deterministic graph steps, API routes and background jobs. Every tool declares a Zod input/output schema, permission, read/write mode, timeout and approval requirement. Resource identifiers resolve through server-owned maps. Evidence is scoped to the current request and tenant. The gateway rechecks active membership and the actor's effective role. Phase 2 exposes `list_related_requests` only while classifying and only for the same organisation and owner. The table below covers tools planned for later phases. Adapters are private to the registry.
+The central gateway is the entry point to registered tools. Every tool declares a Zod input/output schema, permission, execution mode, timeout and approval requirement. Phase 3 adds fixed collection reproduction, record, log, source and calling-policy adapters. A deterministic step dispatches `run_collection_tests` for an exact approved patch. The table below describes the wider target. Adapters are private to the registry.
 
 | Tool group | Allowed inputs and outputs | Authority |
 | --- | --- | --- |
@@ -60,6 +60,8 @@ The central gateway is the sole entry point to registered tools, including calls
 | `request_approval`, `create_ticket`, `update_ticket_status`, `send_follow_up`, `escalate_issue` | Typed local records and request-scoped identifiers. | Business services enforce current version, role, idempotency and approval. Outbound communication is limited to in-app notifications. |
 
 The runner copies a read-only synthetic checkout for each attempt. A trusted renderer edits only the allowlisted module using validated data. Tests and fixtures come from the trusted build, with fixed entry commands and inputs. Use a dedicated non-root execution environment, no network, time and memory limits, temporarily writable candidate storage and no secrets, host mounts or container socket. Copy out only validated artifacts and destroy the candidate workspace on completion or timeout. Verify isolation during Day 3 before enabling writes. The source snapshot, protected test suite and live sandbox remain immutable during candidate execution.
+
+The Phase 3 image contains the calculation module, protected harness and fixtures. The host worker launches a fixed image with network disabled, a read-only root filesystem, an isolated tmpfs, a non-root user and resource limits. The renderer writes a candidate copy in tmpfs and executes assertions on both versions. The host accepts the result only when the baseline matches the observed reproduction and the hashes match. The review adapter stores evidence and the diff locally. [Docker run reference](https://docs.docker.com/reference/cli/docker/container/run/)
 
 ## Reliability and operations
 

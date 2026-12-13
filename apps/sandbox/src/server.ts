@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { z } from 'zod';
 import { createSandbox } from './app.js';
+import { collectionRepository, initializeCollection, sandboxAssets } from './collection.js';
 
 const result = z.object({
   SANDBOX_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
@@ -21,7 +22,9 @@ const db = new pg.Pool({
 db.on('error', error => {
   console.error(JSON.stringify({ level: 'warn', event: 'sandbox.database_error', errorType: error.name }));
 });
-const server = createSandbox(() => db.query('SELECT 1')).listen(config.SANDBOX_PORT, config.SANDBOX_HOST, () => {
+await initializeCollection(db);
+const collection = collectionRepository(db, await sandboxAssets());
+const server = createSandbox(() => db.query('SELECT 1 FROM collection_payment LIMIT 1'), collection).listen(config.SANDBOX_PORT, config.SANDBOX_HOST, () => {
   console.info(JSON.stringify({ event: 'sandbox.listening', host: config.SANDBOX_HOST, port: config.SANDBOX_PORT }));
 });
 

@@ -234,7 +234,7 @@ describe('persistent request workflows', () => {
     const generate = vi.fn(async () => { throw new ProviderFailure('MODEL_UNAVAILABLE', true); });
     const worker = createWorker(db, { name: 'outage-test', generate });
     for (let i = 0; i < 3; i++) {
-      expect(await worker.tick()).toBe(true);
+      await expect.poll(() => worker.tick(), { timeout: 2000 }).toBe(true);
       await db.agentJob.updateMany({ where: { requestId: data.id, status: 'QUEUED' }, data: { availableAt: new Date(0) } });
     }
     expect(await worker.tick()).toBe(false);

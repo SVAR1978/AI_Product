@@ -17,9 +17,11 @@
     "db:generate": "prisma generate --schema packages/database/prisma/schema.prisma",
     "db:migrate": "prisma migrate deploy --schema packages/database/prisma/schema.prisma",
     "db:seed": "npm run build -w @agent/contracts && npm run db:generate && node --env-file-if-exists=.env --import tsx packages/database/src/seed.ts",
+    "sandbox:runner:build": "docker build -t ai-product-collection-runner:local -f apps/sandbox/runner.Dockerfile apps/sandbox",
+    "sandbox:reset": "node --env-file-if-exists=.env --import tsx apps/sandbox/src/reset.ts",
     "db:test:migrate": "node --env-file-if-exists=.env scripts/test-database.mjs",
     "test": "npm run build:packages && vitest run --exclude '**/*.integration.test.ts'",
-    "test:integration": "npm run build:packages && npm run db:test:migrate && node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run integration.test.ts"
+    "test:integration": "npm run build:packages && npm run db:test:migrate && node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --no-file-parallelism integration.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

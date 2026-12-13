@@ -6,6 +6,8 @@ Phase 1 migrates `Organisation`, `User`, `Membership` and `Session`. Each sessio
 
 Phase 2 adds `WorkRequest`, `Conversation`, `WorkMessage`, `IntakeNote`, `ClassificationRevision`, `WorkEvent` and `AgentJob`. Request ownership references an organisation membership. Message and note foreign keys enforce that sessions and source messages belong to the request. Unique keys protect intake replay and limit classification and job records to one per revision. Model spends, job leases, workflow events and classification revisions survive process restarts.
 
+Phase 3 adds `PatchProposal` with immutable candidate inputs, evidence IDs, approval actor and test report. Each request permits two distinct candidates. Policy findings can append a second classification within the same intake revision. The sandbox has separate customer, agent, payment and calculation log tables. Duplicate transfer references are deliberate fixtures and have distinct row IDs.
+
 ```mermaid
 erDiagram
     ORGANISATION ||--o{ MEMBERSHIP : grants

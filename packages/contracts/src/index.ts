@@ -31,3 +31,4 @@ export const directoryEntrySchema = identitySchema.omit({ organisation: true }).
 export const directorySchema = z.array(directoryEntrySchema);
 
 export * from './requests.js';
+export * from './engineering.js';

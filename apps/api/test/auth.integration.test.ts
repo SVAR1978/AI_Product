@@ -166,6 +166,7 @@ describe('Phase 1 API with PostgreSQL and Redis', () => {
 
   it('fails closed for new logins when Redis is disconnected', async () => {
     const unavailable = redis.duplicate({ lazyConnect: true });
+    unavailable.disconnect();
     const appWithoutRedis = createApp(config, { db, redis: unavailable });
     try {
       await request(appWithoutRedis).get('/api/v1/health/live').expect(200);

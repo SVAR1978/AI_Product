@@ -1,7 +1,7 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
-import type { WorkStatus } from '@agent/contracts';
+import { collectionLogs, collectionRecords, collectionSource, reproduction, type WorkStatus } from '@agent/contracts';
 import { decisionEnvelope, decisionJsonSchema, type Decision, type IntakeNote } from './decisions.js';
-import { classification, requirementGathering } from './modules.js';
+import { classification, investigation, requirementGathering } from './modules.js';
 import { ProviderFailure, type ModelProvider, type ModelResult } from './provider.js';
 import { relatedRequestsTool, type RelatedOutput, type ToolResult } from './tools.js';
 import { DeadlineExceeded, withDeadline } from './deadline.js';
@@ -19,6 +19,8 @@ export interface DecisionContext {
   toolEvidence: { id: string; output: RelatedOutput } | null;
   toolAttempted: boolean;
   toolFailure: string | null;
+  engineering?: { evidence: { id: string; name: string; output: unknown }[];
+    attemptedTools: string[]; tests: { id: string; report: unknown }[] };
 }
 
 export type StepOutcome =
@@ -45,9 +47,42 @@ const routeForCategory = {
 const normalizeQuestion = (question: string) => question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const failure = (code: string, retryable = false): StepOutcome => ({ kind: 'failure', code, retryable });
 
+function validateInvestigation(context: DecisionContext, action: Decision): string | undefined {
+  const engineering = context.engineering;
+  if (!engineering) return 'INVESTIGATION_UNAVAILABLE';
+  if (action.type === 'investigation_escalate') return;
+  if (action.type === 'call_tool') {
+    return engineering.attemptedTools.includes(action.name) ? 'TOOL_ALREADY_CALLED' : undefined;
+  }
+  if (action.type === 'confirm_operational_policy') {
+    const source = engineering.evidence.find(item => item.id === action.evidenceId && item.name === 'inspect_calling_policy');
+    if (!source?.output || typeof source.output !== 'object' || !('allowed' in source.output) || source.output.allowed !== false) {
+      return 'POLICY_EVIDENCE_REQUIRED';
+    }
+    return;
+  }
+  if (action.type !== 'propose_collection_patch') return 'ACTION_OUTSIDE_PHASE';
+  const evidence = engineering.evidence.filter(item => action.evidenceIds.includes(item.id));
+  const observed = reproduction.safeParse(evidence.find(item => item.id === action.reproductionId && item.name === 'reproduce_collection')?.output);
+  const source = collectionSource.safeParse(evidence.find(item => item.name === 'read_collection_source')?.output);
+  const records = collectionRecords.safeParse(evidence.find(item => item.name === 'read_collection_records')?.output);
+  const logs = collectionLogs.safeParse(evidence.find(item => item.name === 'read_collection_logs')?.output);
+  if (!observed.success || !observed.data.reproduced || !observed.data.fixtureMatches || !source.success
+    || source.data.sourceDigest !== observed.data.sourceDigest || !records.success || !records.data.length
+    || records.data.some(row => row.date !== observed.data.date) || !logs.success
+    || !logs.data.some(log => log.date === observed.data.date && log.details.sourceDigest === observed.data.sourceDigest
+      && log.details.transactions === observed.data.transactions && log.details.paidMinor === observed.data.paidMinor)) {
+    return 'REPRODUCIBLE_COLLECTION_EVIDENCE_REQUIRED';
+  }
+  const allowed = new Set([...evidence.map(item => item.id), ...engineering.tests.map(item => item.id)]);
+  if (action.evidenceIds.some(id => !allowed.has(id))) return 'UNKNOWN_INVESTIGATION_EVIDENCE';
+  if (engineering.tests.length && !action.evidenceIds.includes(engineering.tests[0]!.id)) return 'FAILED_TEST_EVIDENCE_REQUIRED';
+}
+
 function validate(context: DecisionContext, action: Decision): string | undefined {
+  if (context.phase === 'INVESTIGATING' && action.type !== 'ask') return validateInvestigation(context, action);
   const human = new Map(context.messages.filter(message => message.speaker === 'HUMAN').map(message => [message.id, message]));
-  if (context.phase === 'GATHERING_CONTEXT') {
+  if (context.phase === 'GATHERING_CONTEXT' || context.phase === 'INVESTIGATING') {
     if (action.type !== 'ask' && action.type !== 'ready') return 'ACTION_OUTSIDE_PHASE';
     if (action.notes.some(note => !human.has(note.sourceId))) return 'UNKNOWN_CONTEXT_SOURCE';
     if (action.type === 'ask') {
@@ -139,6 +174,10 @@ export function createOrchestrator(provider?: ModelProvider) {
   const graph = new StateGraph(state)
     .addNode('requirements', current => propose(current, requirementGathering))
     .addNode('classification', current => propose(current, classification))
+    .addNode('investigation', current => propose(current, investigation))
+    .addNode('test_candidate', async ({ services }) => ({
+      outcome: { kind: 'tool', name: 'run_collection_tests', result: await services.executeTool('run_collection_tests', {}) } satisfies StepOutcome,
+    }))
     .addNode('apply', async ({ action, services }) => {
       if (!action) return { outcome: failure('DECISION_MISSING') };
       if (action.type === 'call_tool') {
@@ -147,13 +186,21 @@ export function createOrchestrator(provider?: ModelProvider) {
       }
       const status = action.type === 'ready' ? 'CLASSIFYING'
         : action.type === 'ask' ? 'AWAITING_INFORMATION'
-          : action.type === 'gather' ? 'GATHERING_CONTEXT' : routeForCategory[action.category];
+          : action.type === 'gather' ? 'GATHERING_CONTEXT'
+            : action.type === 'propose_collection_patch' ? 'AWAITING_PATCH_APPROVAL'
+              : action.type === 'investigation_escalate' ? 'ESCALATED'
+                : action.type === 'confirm_operational_policy' ? 'VALIDATING' : routeForCategory[action.category];
       return { outcome: { kind: 'decision', action, status } satisfies StepOutcome };
     })
     .addConditionalEdges(START, ({ context }) => context.phase === 'GATHERING_CONTEXT' ? 'requirements'
-      : context.phase === 'CLASSIFYING' ? 'classification' : END, ['requirements', 'classification', END])
+      : context.phase === 'CLASSIFYING' ? 'classification'
+        : context.phase === 'TESTING' ? 'test_candidate'
+          : context.phase === 'INVESTIGATING' && context.engineering ? 'investigation' : END,
+    ['requirements', 'classification', 'investigation', 'test_candidate', END])
     .addConditionalEdges('requirements', current => current.action ? 'apply' : END, ['apply', END])
     .addConditionalEdges('classification', current => current.action ? 'apply' : END, ['apply', END])
+    .addConditionalEdges('investigation', current => current.action ? 'apply' : END, ['apply', END])
+    .addEdge('test_candidate', END)
     .addEdge('apply', END)
     .compile();
 

@@ -6,6 +6,8 @@ The React web app supports sign-in, a scoped administrator directory and a reque
 
 Phase 2 adds a central LangGraph.js orchestrator with requirement-gathering and classification modules. It asks context-specific questions, routes requests, records new classification revisions and can look up related requests through the shared tool gateway.
 
+Phase 3 adds a synthetic Collection Management System and an engineering investigation workflow. The worker can gather evidence, propose a typed collection correction and submit an independently approved candidate to an isolated Docker test runner.
+
 ## Run locally
 
 Prerequisites are Node.js 22.12 or later, npm, and a running Docker engine with Compose v2. Use a recent Node 22 or 24 LTS release for local development.
@@ -23,6 +25,7 @@ writeFileSync(".env", env, { flag: "wx", mode: 0o600 });
 docker compose up -d --build --wait postgres redis
 npm run db:migrate
 npm run db:seed
+npm run sandbox:runner:build
 npm run dev
 ```
 
@@ -43,7 +46,13 @@ The seed runs in development and is safe to repeat. It preserves existing passwo
 
 Set `OPENAI_API_KEY` in your local `.env` before starting the worker for live decisions. `OPENAI_MODEL` defaults to `gpt-4o-mini`. `npm run dev` starts the API, worker, sandbox and web app. Existing installations should run `npm run db:migrate` before starting the services.
 
-Sign in and open **Requests**. Submit a brief problem statement. If the worker asks a question, send a reply or select **Start a new conversation** to add information across sessions. Under **Classification history**, each revision shows the explanation, confidence estimate and next action. Engineering and product dispositions currently stop at handoff. With no key configured, the worker records `MODEL_NOT_CONFIGURED`, and the request history remains available. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+Sign in and open **Requests**. Submit a brief problem statement. If the worker asks a question, send a reply or select **Start a new conversation** to add information across sessions. **Classification history** shows each revision and its evidence. With no key configured, the worker records `MODEL_NOT_CONFIGURED`, and the request history remains available. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+
+### Investigate the collection sandbox
+
+Open [Collection Management System](http://127.0.0.1:4101) for daily and overall totals, payment records, agent productivity, policy and calculation logs. Seed data is installed automatically in the sandbox database. Run `npm run sandbox:reset` to reset local synthetic payments and logs.
+
+As the requester, report that the dashboard for **2026-03-31** shows four transactions and 3,800 minor units when you expect two and 2,200. Open **Patch approvals** with the engineer account to review the evidence and approve a candidate for isolated testing. The request shows the actual test report and local review artifact. [Phase 3 demo](docs/demo/PHASE_3.md)
 
 ## Verify the foundation
 
@@ -56,7 +65,7 @@ curl -fsS http://127.0.0.1:4100/api/v1/health/ready
 curl -fsS http://127.0.0.1:4101/api/v1/health/ready
 ```
 
-The integration suite uses the Compose Redis service and applies its own migrations to `agent_test`. The workflow suite injects scripted model outputs and exercises the real graph, policy, REST API and database. It runs without a model credential. Stop the app processes with Ctrl-C and the data services with `docker compose stop`. See the [verification report](docs/evaluations/EVALUATION_REPORT.md) and [current limitations](docs/LIMITATIONS.md).
+The integration suite uses Compose Redis, applies migrations to `agent_test`, and starts a loopback sandbox with real PostgreSQL fixtures. Build the local validation image before running it. Tests inject scripted model decisions and exercise real tools and the Docker runner. Stop the app processes with Ctrl-C and the data services with `docker compose stop`. See the [verification report](docs/evaluations/EVALUATION_REPORT.md) and [current limitations](docs/LIMITATIONS.md).
 
 | Planning artifact | Contents |
 | --- | --- |

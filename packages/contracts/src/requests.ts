@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { collectionRule, digestSchema, reproduction, testReport } from './engineering.js';
 
 export const workCategorySchema = z.enum([
   'BUG', 'NEW_FEATURE', 'ENHANCEMENT', 'CONFIGURATION_OR_OPERATIONAL_ISSUE', 'DUPLICATE', 'PENDING_INVESTIGATION',
 ]);
 
 export const workStatusSchema = z.enum([
-  'GATHERING_CONTEXT', 'CLASSIFYING', 'AWAITING_INFORMATION', 'INVESTIGATING', 'DRAFTING_PRD', 'VALIDATING', 'ESCALATED',
+  'GATHERING_CONTEXT', 'CLASSIFYING', 'AWAITING_INFORMATION', 'INVESTIGATING', 'AWAITING_PATCH_APPROVAL', 'TESTING', 'AWAITING_REVIEW', 'DRAFTING_PRD', 'VALIDATING', 'ESCALATED',
 ]);
 export type WorkStatus = z.infer<typeof workStatusSchema>;
 
@@ -35,5 +36,17 @@ export const workDetailSchema = workListItemSchema.extend({
     id: z.uuid(), sourceId: z.uuid(), kind: z.enum(['FACT', 'ASSUMPTION']), slot: z.string(), value: z.string(),
   })),
   classifications: z.array(classificationSchema.extend({ id: z.uuid(), revision: z.number() })),
+  isOwner: z.boolean(),
+  canReview: z.boolean(),
+  engineering: z.array(z.object({
+    id: z.uuid(), revision: z.number(), kind: z.string(), payload: z.unknown(),
+  })),
+  patches: z.array(z.object({
+    id: z.uuid(), revision: z.number(), ordinal: z.number(), digest: digestSchema, date: z.iso.date(),
+    hypothesis: z.string(), evidenceIds: z.array(z.uuid()), rule: collectionRule, observation: reproduction,
+    status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'TEST_FAILED', 'VERIFIED', 'CANCELLED']),
+    report: testReport.nullable(),
+  })),
   lastFailure: z.string().nullable(),
+  failureReason: z.string().nullable(),
 });

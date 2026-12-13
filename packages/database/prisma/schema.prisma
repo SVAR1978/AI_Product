@@ -63,6 +63,9 @@ enum WorkStatus {
   CLASSIFYING
   AWAITING_INFORMATION
   INVESTIGATING
+  AWAITING_PATCH_APPROVAL
+  TESTING
+  AWAITING_REVIEW
   DRAFTING_PRD
   VALIDATING
   ESCALATED
@@ -114,6 +117,7 @@ model WorkRequest {
   classifications ClassificationRevision[]
   events         WorkEvent[]
   jobs           AgentJob[]
+  patches        PatchProposal[]
 
   @@unique([organisationId, ownerId, intakeKey])
   @@index([organisationId, ownerId, updatedAt])
@@ -177,8 +181,7 @@ model ClassificationRevision {
   createdAt DateTime     @default(now()) @db.Timestamptz(3)
   request   WorkRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
-  @@unique([requestId, revision])
-  @@index([requestId, createdAt])
+  @@index([requestId, revision, createdAt])
 }
 
 model WorkEvent {
@@ -210,4 +213,36 @@ model AgentJob {
   @@unique([requestId, revision])
   @@index([status, availableAt])
   @@index([status, leaseUntil])
+}
+
+enum PatchStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  TEST_FAILED
+  VERIFIED
+  CANCELLED
+}
+
+model PatchProposal {
+  id            String      @id @default(uuid()) @db.Uuid
+  requestId     String      @db.Uuid
+  revision      Int
+  ordinal       Int
+  digest        String
+  date          String
+  rule          Json
+  observation   Json
+  hypothesis    String
+  evidenceIds   String[]    @db.Uuid
+  status        PatchStatus @default(PENDING)
+  decidedBy     String?     @db.Uuid
+  decidedAt     DateTime?   @db.Timestamptz(3)
+  report        Json?
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  request       WorkRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, ordinal])
+  @@unique([requestId, digest])
+  @@index([status, createdAt])
 }

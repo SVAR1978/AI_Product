@@ -8,7 +8,7 @@ The user's architecture decision requires central stateful orchestration, six fu
 
 ## Requirement traceability matrix
 
-Phase 0 planning and Phase 1 foundation are complete. Phase 2 implements R01 and the classification history and reclassification portions of R02. It adds a scoped candidate lookup, while semantic retrieval remains part of R09. It also adds revision-checked jobs, the tool gateway, an intake workspace and workflow tests under R10–R13 and the initial orchestration and module coverage under R16. Live model evaluation and the remaining functional modules are tracked in subsequent phases. Numbered brief references refer to the user's pasted implementation brief.
+Phase 0 planning and Phase 1 foundation are complete. Phase 3 implements collection investigation, the sandbox correction and local review path in R03–R05. The Phase 3 demo records both observed outcomes. Phase 2 implements R01 and the classification history and reclassification portions of R02. It adds a scoped candidate lookup, while semantic retrieval remains part of R09. It also adds revision-checked jobs, the tool gateway, an intake workspace and workflow tests under R10–R13 and the initial orchestration and module coverage under R16. Live model evaluation and the remaining functional modules are tracked in subsequent phases. Numbered brief references refer to the user's pasted implementation brief.
 
 | ID | Source | MVP commitment | Acceptance evidence | Day |
 | --- | --- | --- | --- | --- |

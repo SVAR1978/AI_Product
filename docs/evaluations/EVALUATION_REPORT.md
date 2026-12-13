@@ -29,3 +29,17 @@ Verified on 13 December 2026 against the local PostgreSQL and Redis services.
 | `npm audit` | Zero advisories in the verified locked dependency tree. |
 
 The integration suite injects scripted model outputs. It exercises the real graph, database and tool gateway. The OpenAI adapter's HTTP contract uses a mocked response. A local model credential was unavailable, so live model behavior remains unverified. The five full assignment scenarios remain for later phases.
+
+## Phase 3 verification
+
+| Check | Actual result |
+| --- | --- |
+| Migration, type check and production build | The collection investigation migration applied in the platform and test databases. Type checking and build passed. Vite reported its existing annotation and bundle-size warnings. |
+| `npm test` | 17 tests passed. |
+| `npm run test:integration -- --disableConsoleIntercept` | 22 tests passed. Engineering tests used real sandbox HTTP, PostgreSQL data and logs, role-protected approvals and Docker test execution. |
+| Verified investigation | Observed 3,800 minor units. The independently approved candidate returned 2,200, passed five protected assertions and exited 0. Final state was `AWAITING_REVIEW`. |
+| Failed recovery | Candidates returned 6,000 and 2,000 against an expectation of 4,000. Both exited 1. The worker escalated after the second attempt and preserved the baseline and both test reports. |
+
+The deterministic demonstrations use scripted model decisions. The evidence and runner verdicts are captured in the [Phase 3 demo](../demo/PHASE_3.md).
+
+Chrome verified the standalone dashboard against both seeded dates at a 390 px viewport. A separate live-model probe using the configured credential received HTTP 401 `invalid_api_key` from OpenAI before a model decision. The workspace reports this as a credential error. The verified engineering demonstrations used the scripted model adapter and completed every sandbox and runner operation.

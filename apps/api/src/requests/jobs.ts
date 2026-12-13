@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { createOrchestrator, createToolGateway, relatedOutputSchema } from '@agent/ai';
-import type { DecisionContext, ModelProvider, StepOutcome } from '@agent/ai';
+import type { CollectionServices, DecisionContext, ModelProvider, StepOutcome } from '@agent/ai';
 import type { Prisma, PrismaClient } from '@agent/database';
+import { collectionRule, reproduction } from '@agent/contracts';
 import { hasPermission } from '../rbac.js';
+import { finishTests, getEngineeringContext, proposePatch } from '../engineering/patches.js';
+import { runCandidate } from '../engineering/sandbox.js';
 
 const maxAttempts = 3;
-const maxTurnSteps = 8;
+const maxTurnSteps = 12;
 const maxSteps = 60;
 const maxModelCalls = 30;
 const leaseMs = 45_000;
@@ -65,7 +68,7 @@ async function loadContext(db: PrismaClient, requestId: string, revision: number
     db.workMessage.findMany({ where: { requestId }, orderBy: [{ revision: 'desc' }, { speaker: 'desc' }], take: 14 }),
     db.intakeNote.findMany({ where: { requestId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 40,
       select: { sourceId: true, value: true, slot: true, kind: true } }),
-    db.classificationRevision.findFirst({ where: { requestId }, orderBy: { revision: 'desc' },
+    db.classificationRevision.findFirst({ where: { requestId }, orderBy: [{ revision: 'desc' }, { createdAt: 'desc' }],
       select: { category: true, rationale: true, confidence: true, evidenceIds: true, nextAction: true, unresolvedSlots: true, canonicalRequestId: true } }),
     db.workMessage.findMany({ where: { requestId, questionSlot: { not: null } }, orderBy: { revision: 'desc' }, take: 30,
       select: { questionSlot: true, content: true } }),
@@ -92,7 +95,7 @@ async function loadContext(db: PrismaClient, requestId: string, revision: number
   };
 }
 
-export function createWorker(db: PrismaClient, provider?: ModelProvider) {
+export function createWorker(db: PrismaClient, provider?: ModelProvider, collection?: Omit<CollectionServices, 'runTests'>) {
   const run = createOrchestrator(provider);
 
   async function persist(lease: JobLease, outcome: StepOutcome) {
@@ -121,11 +124,16 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider) {
         if (!again) next = 'ESCALATED';
         await record(again ? 'RETRY' : 'FAILURE', { code: outcome.code, attempt: lease.attempts });
       } else if (outcome.kind === 'tool') {
-        again = true;
-        await record('TOOL', { name: outcome.name, ...outcome.result });
+        if (request.status === 'TESTING' && outcome.name === 'run_collection_tests') {
+          next = await finishTests(tx, base, outcome);
+          again = next === 'INVESTIGATING';
+        } else {
+          again = true;
+          await record('TOOL', { name: outcome.name, ...outcome.result });
+        }
       } else if (outcome.kind === 'decision') {
         next = outcome.status;
-        again = next === 'CLASSIFYING' || next === 'GATHERING_CONTEXT';
+        again = next === 'CLASSIFYING' || next === 'GATHERING_CONTEXT' || (next === 'INVESTIGATING' && !!collection);
         const { action } = outcome;
         if (action.type === 'ask' || action.type === 'ready') {
           if (action.notes.length) await tx.intakeNote.createMany({
@@ -143,6 +151,20 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider) {
           const { type: _type, ...classification } = action;
           await tx.classificationRevision.create({ data: { ...classification, requestId: request.id, revision: lease.revision } });
         }
+        if (action.type === 'propose_collection_patch') next = await proposePatch(tx, base, action);
+        if (action.type === 'investigation_escalate') {
+          await record('FAILURE', { code: 'INVESTIGATION_ESCALATED', reason: action.reason });
+        }
+        if (action.type === 'confirm_operational_policy') {
+          const prior = await tx.workMessage.findFirstOrThrow({
+            where: { requestId: request.id, speaker: 'HUMAN' }, orderBy: { revision: 'asc' }, select: { id: true },
+          });
+          await tx.classificationRevision.create({ data: {
+            requestId: request.id, revision: lease.revision, category: 'CONFIGURATION_OR_OPERATIONAL_ISSUE',
+            confidence: 0.9, rationale: action.rationale, evidenceIds: [prior.id, action.evidenceId], unresolvedSlots: [],
+            nextAction: 'Have the requester confirm the reviewed policy disposition.',
+          } });
+        }
         if (action.type === 'gather') await record('GATHER', { slot: action.missingSlot, reason: action.reason });
         await record('DECISION', { action: action.type, from: request.status, to: next });
       } else {
@@ -152,11 +174,14 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider) {
       if (countStep || next !== request.status) await tx.workRequest.update({
         where: { id: request.id }, data: { status: next, steps: { increment: countStep ? 1 : 0 }, summary },
       });
+      const [clock] = await tx.$queryRaw<{ availableAt: Date }[]>`
+        SELECT clock_timestamp() + ${delay}::int * interval '1 millisecond' AS "availableAt"
+      `;
       await tx.agentJob.update({
         where: { id: lease.id },
         data: {
           status: again ? 'QUEUED' : 'DONE', leaseToken: null, leaseUntil: null,
-          attempts: countStep ? 0 : lease.attempts, availableAt: new Date(Date.now() + delay),
+          attempts: countStep ? 0 : lease.attempts, availableAt: clock!.availableAt,
           turnSteps: { increment: countStep ? 1 : 0 },
         },
       });
@@ -169,13 +194,29 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider) {
     if (!request.owner.active || !hasPermission(request.owner.role, 'requests:write')) {
       return persist(lease, { kind: 'failure', code: 'ACTOR_INACTIVE', retryable: false });
     }
-    if (lease.attempts > maxAttempts || lease.turnSteps >= maxTurnSteps || request.steps >= maxSteps || request.modelCalls >= maxModelCalls) {
+    if (lease.attempts > maxAttempts || lease.turnSteps >= maxTurnSteps || request.steps >= maxSteps
+      || (request.status !== 'TESTING' && request.modelCalls >= maxModelCalls)) {
       return persist(lease, { kind: 'failure', code: 'WORKFLOW_BUDGET_EXHAUSTED', retryable: false });
     }
     const context = await loadContext(db, request.id, lease.revision, request.status, request.summary);
+    if (request.status === 'INVESTIGATING' && collection) context.engineering = await getEngineeringContext(db, request.id, lease.revision);
     const scope = { requestId: request.id, organisationId: request.organisationId, ownerId: request.ownerId };
+    const patch = request.status === 'TESTING' ? await db.patchProposal.findFirst({
+      where: { requestId: request.id, revision: request.revision, status: 'APPROVED' },
+    }) : null;
     const gateway = createToolGateway({
-      authorize: async (checked, permission) => !!await withLease(db, lease, async tx => {
+      authorize: async (checked, permission, approval) => !!await withLease(db, lease, async tx => {
+        if (permission === 'patches:execute' && approval === 'exact_patch') {
+          if (!patch?.decidedBy || patch.decidedBy === checked.ownerId) return false;
+          const current = await tx.patchProposal.findFirst({ where: {
+            id: patch.id, requestId: checked.requestId, revision: lease.revision, digest: patch.digest, status: 'APPROVED', decidedBy: patch.decidedBy,
+          } });
+          const approver = await tx.membership.findUnique({
+            where: { organisationId_userId: { organisationId: checked.organisationId, userId: patch.decidedBy } },
+          });
+          return checked.requestId === lease.requestId && !!current && !!approver?.active && hasPermission(approver.role, 'patches:review');
+        }
+        if (permission !== 'requests:read') return false;
         const member = await tx.membership.findUnique({
           where: { organisationId_userId: { organisationId: checked.organisationId, userId: checked.ownerId } },
         });
@@ -191,6 +232,17 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider) {
         return { candidates: candidates.map(row => ({
           id: row.id, summary: (row.summary ?? row.title).slice(0, 350), category: row.classifications[0]?.category ?? null,
         })) };
+      },
+      collection: collection && {
+        ...collection,
+        runTests: signal => {
+          if (!patch) throw new Error('No authorized candidate');
+          const observation = reproduction.parse(patch.observation);
+          return runCandidate({
+            date: patch.date, rule: collectionRule.parse(patch.rule),
+            sourceDigest: observation.sourceDigest, fixtureDigest: observation.fixtureDigest,
+          }, signal);
+        },
       },
     });
     const outcome = await run(context, {

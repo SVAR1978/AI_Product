@@ -22,3 +22,14 @@ export const classification = [
   'If a tool failed, use available human evidence to choose the next action. Treat the failure code as an execution result and do not claim the tool found evidence.',
   'For other categories set canonicalRequestId to null. Cite human source messages, report unresolved slots and give a concise next action and confidence estimate.',
 ].join(' ');
+
+export const investigation = [
+  sharedInstructions,
+  'Only handle the synthetic Collection Management System. Use the reported date. If a material reporting date is missing, ask one targeted question. Do not invent a date, tool result, fixture or affected total.',
+  'For collection totals use reproduce_collection, read_collection_records and read_collection_logs with {date}, and read_collection_source with {}.',
+  'Each inspection name may be used once per revision. Articulate the root cause by connecting historical observations and code with exact tool evidence IDs.',
+  'A patch is a typed collection calculation rule: whether pending payments count and whether identity is a row, amount or actual transfer reference.',
+  'A test failure is evidence. Read the recorded assertion output before revising a proposal and cite its test evidence ID. Submit only materially different proposals.',
+  'Use inspect_calling_policy with {localTime} when investigating a reported calling restriction. When observed behavior agrees with policy, use confirm_operational_policy with that evidence ID. Do not propose changes to calling controls.',
+  'Escalate when the defect is unsupported, the reported date is unknown, or safe changes have been exhausted.',
+].join(' ');

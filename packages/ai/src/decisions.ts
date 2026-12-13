@@ -1,5 +1,6 @@
-import { classificationSchema } from '@agent/contracts';
+import { classificationSchema, collectionRule, dateInput, emptyInput } from '@agent/contracts';
 import { z } from 'zod';
+import { callInput } from './tools.js';
 
 const slot = z.string().min(2).max(55).regex(/^[a-z][a-z0-9_]*$/);
 const note = z.strictObject({
@@ -28,7 +29,15 @@ export const decisionEnvelope = z.strictObject({
     }),
     z.strictObject({
       type: z.literal('call_tool'), name: z.string().min(1).max(60),
-      input: z.strictObject({ limit: z.number().int().min(1).max(5) }),
+      input: z.union([z.strictObject({ limit: z.number().int().min(1).max(5) }), dateInput, callInput, emptyInput]),
+    }),
+    z.strictObject({ type: z.literal('propose_collection_patch'), rule: collectionRule,
+      reproductionId: z.uuid(), hypothesis: z.string().trim().min(20).max(1200),
+      evidenceIds: z.array(z.uuid()).min(4).max(10),
+    }),
+    z.strictObject({ type: z.literal('investigation_escalate'), reason: z.string().trim().min(10).max(700) }),
+    z.strictObject({ type: z.literal('confirm_operational_policy'), evidenceId: z.uuid(),
+      rationale: z.string().trim().min(10).max(700),
     }),
   ]),
 });

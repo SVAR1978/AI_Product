@@ -1,0 +1,6 @@
+{
+  "version": "collections-2026-01",
+  "currency": "INR",
+  "payments": "Count a posted payment once per transfer reference. Exclude pending and failed payments. Different references can have the same amount.",
+  "calling": "Synthetic calling simulation is allowed from 09:00 through 18:59 in Asia/Kolkata. The closing boundary is exclusive."
+}

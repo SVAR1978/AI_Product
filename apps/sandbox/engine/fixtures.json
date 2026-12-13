@@ -1,0 +1,10 @@
+[
+  {"id":"p1","date":"2026-03-31","customer":"c1","agent":"a1","reference":"TR-101","status":"POSTED","amountMinor":1200},
+  {"id":"p2","date":"2026-03-31","customer":"c2","agent":"a2","reference":"TR-102","status":"POSTED","amountMinor":1000},
+  {"id":"p3","date":"2026-03-31","customer":"c2","agent":"a2","reference":"TR-102","status":"POSTED","amountMinor":1000},
+  {"id":"p4","date":"2026-03-31","customer":"c3","agent":"a1","reference":"TR-103","status":"PENDING","amountMinor":600},
+  {"id":"p5","date":"2026-04-01","customer":"c1","agent":"a1","reference":"TR-201","status":"POSTED","amountMinor":2000},
+  {"id":"p6","date":"2026-04-01","customer":"c2","agent":"a2","reference":"TR-202","status":"POSTED","amountMinor":2000},
+  {"id":"p7","date":"2026-04-01","customer":"c1","agent":"a1","reference":"TR-201","status":"POSTED","amountMinor":2000},
+  {"id":"p8","date":"2026-04-01","customer":"c3","agent":"a2","reference":"TR-203","status":"FAILED","amountMinor":500}
+]

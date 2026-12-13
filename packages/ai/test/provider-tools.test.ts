@@ -55,3 +55,10 @@ it('times out tool authorization before dispatch', async () => {
     vi.useRealTimers();
   }
 });
+
+it('treats a rejected provider credential as a non-retryable authentication failure', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: { code: 'invalid_api_key' } }, { status: 401 }));
+  await expect(openAiProvider('test-key', 'test-model', fetcher).generate({
+    instructions: 'test', context: '{}', schema: decisionJsonSchema(), signal: new AbortController().signal,
+  })).rejects.toMatchObject({ code: 'MODEL_AUTH_FAILED', retryable: false });
+});

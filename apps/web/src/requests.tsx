@@ -4,12 +4,16 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import { request } from './api.js';
+import { Investigation } from './engineering.js';
 
 const statuses: Record<WorkStatus, string> = {
   GATHERING_CONTEXT: 'Gathering context',
   CLASSIFYING: 'Classifying',
   AWAITING_INFORMATION: 'Waiting for your reply',
-  INVESTIGATING: 'Investigation queued for handoff',
+  INVESTIGATING: 'Investigating the synthetic sandbox',
+  AWAITING_PATCH_APPROVAL: 'Awaiting sandbox patch approval',
+  TESTING: 'Running isolated tests',
+  AWAITING_REVIEW: 'Verified candidate ready for review',
   DRAFTING_PRD: 'Product requirements queued for handoff',
   VALIDATING: 'Awaiting validation',
   ESCALATED: 'Needs attention',
@@ -26,7 +30,9 @@ const listResponse = z.object({
   data: z.array(workListItemSchema), meta: z.object({ nextCursor: z.uuid().nullable() }),
 });
 const submitted = z.object({ data: z.object({ id: z.uuid(), conversationId: z.uuid(), revision: z.number() }) });
-const active = (status: WorkStatus) => status === 'GATHERING_CONTEXT' || status === 'CLASSIFYING';
+const active = (status: WorkStatus) => [
+  'GATHERING_CONTEXT', 'CLASSIFYING', 'INVESTIGATING', 'AWAITING_PATCH_APPROVAL', 'TESTING',
+].includes(status);
 
 function useSubmissionKey() {
   const last = useRef<{ body: string; key: string } | undefined>(undefined);
@@ -132,7 +138,8 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
       <p className="muted" role="status">{statuses[data.status]}</p>
       {data.lastFailure && <p className="error" role="alert">
         {data.lastFailure === 'MODEL_NOT_CONFIGURED' ? 'The worker needs a configured model provider. You can add information after setup.' :
-          `Processing paused with code ${data.lastFailure}.`}
+          data.lastFailure === 'MODEL_AUTH_FAILED' ? 'OpenAI rejected the worker credential. Update OPENAI_API_KEY and restart the worker before retrying.' :
+            data.failureReason ?? `Processing paused with code ${data.lastFailure}.`}
       </p>}
       <div className="request-columns">
         <div>
@@ -145,13 +152,13 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
               <p>{message.content}</p>
             </li>)}
           </ol>
-          <form className="intake-card" onSubmit={reply}>
+          {data.isOwner && <form className="intake-card" onSubmit={reply}>
             <label htmlFor="request-reply">{data.status === 'AWAITING_INFORMATION' ? 'Reply to the assistant' : 'Add information'}</label>
             <textarea id="request-reply" value={content} onChange={event => setContent(event.target.value)} maxLength={3000} required />
             <label className="check"><input type="checkbox" checked={newConversation} onChange={event => setNewConversation(event.target.checked)} /> Start a new conversation</label>
             {submit.error && <p className="error" role="alert">{submit.error.message}</p>}
             <button disabled={submit.isPending || !content.trim()} type="submit">{submit.isPending ? 'Sending…' : 'Send'}</button>
-          </form>
+          </form>}
         </div>
         <div>
           <h2>Classification history</h2>
@@ -177,6 +184,7 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
           </li>)}</ul>}
         </div>
       </div>
+      <Investigation data={data} identity={identity} />
     </section>
   );
 }

@@ -18,7 +18,7 @@ export interface ModelProvider {
 }
 
 export class ProviderFailure extends Error {
-  constructor(public readonly code: 'MODEL_UNAVAILABLE' | 'MODEL_REJECTED' | 'MODEL_TIMEOUT' | 'MODEL_OUTPUT_INVALID',
+  constructor(public readonly code: 'MODEL_UNAVAILABLE' | 'MODEL_REJECTED' | 'MODEL_AUTH_FAILED' | 'MODEL_TIMEOUT' | 'MODEL_OUTPUT_INVALID',
     public readonly retryable: boolean) {
     super(code);
   }
@@ -52,6 +52,7 @@ export function openAiProvider(apiKey: string, model: string, fetcher: typeof fe
         throw new ProviderFailure(signal.aborted ? 'MODEL_TIMEOUT' : 'MODEL_UNAVAILABLE', true);
       }
       if (!response.ok) {
+        if (response.status === 401) throw new ProviderFailure('MODEL_AUTH_FAILED', false);
         const transient = response.status === 408 || response.status === 429 || response.status >= 500;
         throw new ProviderFailure(transient ? 'MODEL_UNAVAILABLE' : 'MODEL_REJECTED', transient);
       }

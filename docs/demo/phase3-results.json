@@ -1,0 +1,51 @@
+{
+  "verifiedInvestigation": {
+    "before": {
+      "transactions": 4,
+      "paidMinor": 3800
+    },
+    "candidate": {
+      "transactions": 2,
+      "paidMinor": 2200
+    },
+    "assertionsPassed": 5,
+    "exit": 0,
+    "finalStatus": "AWAITING_REVIEW"
+  },
+  "failedFixRecovery": {
+    "failures": [
+      {
+        "exit": 1,
+        "requested": {
+          "name": "requested_reproduction",
+          "passed": false,
+          "expected": {
+            "transactions": 2,
+            "paidMinor": 4000
+          },
+          "actual": {
+            "transactions": 3,
+            "paidMinor": 6000
+          }
+        }
+      },
+      {
+        "exit": 1,
+        "requested": {
+          "name": "requested_reproduction",
+          "passed": false,
+          "expected": {
+            "transactions": 2,
+            "paidMinor": 4000
+          },
+          "actual": {
+            "transactions": 1,
+            "paidMinor": 2000
+          }
+        }
+      }
+    ],
+    "baselinePreserved": true,
+    "finalStatus": "ESCALATED"
+  }
+}

@@ -5,7 +5,7 @@ import { Router, type RequestHandler, type Response } from 'express';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { sendError } from '../http.js';
-import { principal, requirePermission } from '../rbac.js';
+import { hasPermission, principal, requirePermission } from '../rbac.js';
 import { workflowRateLimiter } from '../redis.js';
 
 const uuid = z.uuid().transform(value => value.toLowerCase());
@@ -87,26 +87,46 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
   router.get('/requests/:id', ...read, async (req, res) => {
     const id = uuid.safeParse(req.params.id);
     if (!id.success) return sendError(res, 404, 'NOT_FOUND', 'This request is unavailable.');
+    const actor = principal(res)!;
     const request = await db.workRequest.findFirst({
-      where: { ...scope(res), id: id.data },
+      where: { id: id.data, organisationId: actor.organisation.id, OR: [
+        { ownerId: actor.id },
+        ...(hasPermission(actor.role, 'patches:review') ? [{ patches: { some: {} } }] : []),
+      ] },
       select: {
-        id: true, title: true, status: true, revision: true, updatedAt: true,
+        id: true, ownerId: true, title: true, status: true, revision: true, updatedAt: true,
         conversations: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, createdAt: true } },
         messages: { orderBy: [{ revision: 'asc' }, { speaker: 'asc' }, { createdAt: 'asc' }],
           select: { id: true, conversationId: true, revision: true, speaker: true, content: true, createdAt: true } },
         notes: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           select: { id: true, sourceId: true, slot: true, kind: true, value: true } },
-        classifications: { orderBy: { revision: 'desc' } },
+        classifications: { orderBy: [{ revision: 'desc' }, { createdAt: 'desc' }] },
+        patches: { orderBy: { ordinal: 'asc' }, select: {
+          id: true, revision: true, ordinal: true, digest: true, date: true, hypothesis: true, evidenceIds: true,
+          rule: true, observation: true, status: true, report: true,
+        } },
         events: { where: { kind: 'FAILURE' }, orderBy: [{ revision: 'desc' }, { step: 'desc' }], take: 1,
           select: { payload: true, revision: true } },
       },
     });
     if (!request) return sendError(res, 404, 'NOT_FOUND', 'This request is unavailable.');
-    const { events, ...data } = request;
+    const { events, ownerId, ...data } = request;
     const last = events[0];
     const code = last?.revision === request.revision && last.payload && typeof last.payload === 'object' && 'code' in last.payload
       ? last.payload.code : null;
-    res.json({ data: { ...data, lastFailure: typeof code === 'string' ? code : null } });
+    const reason = last?.revision === request.revision && last.payload && typeof last.payload === 'object' && 'reason' in last.payload
+      ? last.payload.reason : null;
+    const engineering = await db.workEvent.findMany({
+      where: { requestId: request.id, OR: [
+        { kind: 'REVIEW' },
+        { kind: 'TOOL', NOT: { payload: { path: ['name'], equals: 'list_related_requests' } } },
+      ] },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 80,
+      select: { id: true, revision: true, kind: true, payload: true },
+    });
+    res.json({ data: { ...data, engineering, isOwner: ownerId === actor.id,
+      canReview: ownerId !== actor.id && hasPermission(actor.role, 'patches:review'),
+      lastFailure: typeof code === 'string' ? code : null, failureReason: typeof reason === 'string' ? reason : null } });
   });
 
   function append(mode: 'new' | 'existing'): RequestHandler {
@@ -150,6 +170,9 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
         } });
         await tx.agentJob.updateMany({ where: { requestId: request.id, status: { not: 'DONE' } },
           data: { status: 'DONE', leaseToken: null, leaseUntil: null } });
+        await tx.patchProposal.updateMany({
+          where: { requestId: request.id, status: { in: ['PENDING', 'APPROVED'] } }, data: { status: 'CANCELLED' },
+        });
         await tx.agentJob.create({ data: { requestId: request.id, conversationId, revision: next } });
         await tx.workEvent.create({ data: {
           requestId: request.id, revision: next, step: 0, kind: 'REPLY', payload: { conversationId, mode },

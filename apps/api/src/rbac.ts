@@ -5,8 +5,8 @@ import { sendError } from './http.js';
 const permissions = {
   REQUESTER: ['identity:read', 'requests:read', 'requests:write'],
   PRODUCT_MANAGER: ['identity:read', 'requests:read', 'requests:write'],
-  ENGINEER: ['identity:read', 'requests:read', 'requests:write'],
-  ADMIN: ['identity:read', 'requests:read', 'requests:write', 'users:read'],
+  ENGINEER: ['identity:read', 'requests:read', 'requests:write', 'patches:review'],
+  ADMIN: ['identity:read', 'requests:read', 'requests:write', 'users:read', 'patches:review'],
 } as const satisfies Record<Role, readonly string[]>;
 
 type Permission = (typeof permissions)[Role][number];

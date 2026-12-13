@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Collection Management System</title>
+  <style>
+    :root{font:16px system-ui,sans-serif;color:#16252c;background:#eef2f1}
+    body{max-width:70rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+    header{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+    h1{font-size:clamp(1.8rem,4vw,2.7rem);margin:0}
+    select{font:inherit;padding:.55rem;border:1px solid #839990;background:white;border-radius:.35rem}
+    .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.8rem;margin:1.5rem 0}
+    article,section{background:white;border:1px solid #cad6d1;border-radius:.55rem;padding:1rem}
+    .metrics strong{display:block;font-size:1.75rem;color:#214d42}
+    section{margin-bottom:1rem} h2{margin:0 0 .75rem;font-size:1.15rem}
+    .table{overflow:auto} table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+    th,td{padding:.6rem;border-bottom:1px solid #d7e1dd}
+    ul{line-height:1.6;padding-left:1.3rem} a{color:#214d42}
+    :focus-visible{outline:3px solid #216952;outline-offset:3px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Collection Management System</h1>
+    <label>Reporting date <select id="date"><option>2026-03-31</option><option>2026-04-01</option></select></label>
+  </header>
+  <p>Synthetic sandbox dataset</p>
+  <p id="status" role="status"></p>
+  <div class="metrics">
+    <article>Daily collections<strong id="daily">—</strong></article>
+    <article>Daily transactions<strong id="count">—</strong></article>
+    <article>All collections<strong id="total">—</strong></article>
+  </div>
+  <section>
+    <h2>Payment records</h2>
+    <div class="table"><table><thead><tr><th>Reference</th><th>Customer</th><th>Agent</th><th>Status</th><th>Amount</th></tr></thead><tbody id="payments"></tbody></table></div>
+  </section>
+  <section><h2>Agent productivity</h2><ul id="agents"></ul></section>
+  <section><h2>Collection policy</h2><p id="policy"></p><p id="calling"></p></section>
+  <section><h2>Calculation logs</h2><ul id="logs"></ul></section>
+  <script type="module" src="/dashboard.js"></script>
+</body>
+</html>
