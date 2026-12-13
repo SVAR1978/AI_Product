@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { z } from 'zod';
 import { request } from './api.js';
+import { jsonPost } from './knowledge.js';
 
 const collection = z.object({ data: z.array(z.object({ id: z.uuid(), title: z.string(), status: z.string() })) });
 const view = z.object({ data: productView });
@@ -56,8 +57,35 @@ function ReviewReason({ label, submit, disabled, children }: {
   </form>;
 }
 
-function Prd({ version, data, pending, decide }: {
-  version: ProductView['versions'][number]; data: ProductView; pending: boolean;
+function TicketProgress({ ticket, data, identity }: {
+  ticket: ProductView['versions'][number]['tickets'][number]; data: ProductView; identity: Identity;
+}) {
+  const cache = useQueryClient();
+  const [status, setStatus] = useState(ticket.status);
+  const update = useMutation({
+    mutationFn: (body: object) => request(`/workflow/requests/${data.requestId}/tickets/${ticket.id}`, mutationResponse, jsonPost(body)),
+    onSettled: () => {
+      void cache.invalidateQueries({ queryKey: productQuery(identity.id) });
+      void cache.invalidateQueries({ queryKey: ['workflow', identity.id, data.requestId] });
+    },
+  });
+  return <form className="product-form" onSubmit={event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    update.mutate({ revision: ticket.revision, status, blocker: fields.get('blocker') || null, evidence: fields.get('evidence') || null });
+  }}>
+    <label>Ticket status<select value={status} onChange={event => setStatus(event.target.value as typeof status)}>
+      {(['TODO', 'IN_PROGRESS', 'BLOCKED', 'DONE'] as const).map(item => <option key={item} value={item}>{display(item)}</option>)}
+    </select></label>
+    {status === 'BLOCKED' && <label>Blocker<textarea name="blocker" minLength={5} maxLength={600} defaultValue={ticket.blocker ?? ''} required /></label>}
+    {status === 'DONE' && <label>Completion evidence<textarea name="evidence" minLength={10} maxLength={1000} defaultValue={ticket.completionEvidence ?? ''} required /></label>}
+    {update.error && <p role="alert">{update.error.message}</p>}
+    <button disabled={update.isPending}>Update ticket</button>
+  </form>;
+}
+
+function Prd({ version, data, identity, pending, decide }: {
+  version: ProductView['versions'][number]; data: ProductView; identity: Identity; pending: boolean;
   decide: (decision: string, reason: string) => void;
 }) {
   const body = version.content;
@@ -114,8 +142,13 @@ function Prd({ version, data, pending, decide }: {
       <ol>{version.tickets.map(ticket => <li key={ticket.id}>
         <strong>{ticket.title}</strong> · {display(ticket.priority)}
         <p>{ticket.description}</p><p>{ticket.userStory}</p>
+        <p>Status {display(ticket.status)}</p>
+        {ticket.blocker && <p>Blocker {ticket.blocker}</p>}
+        {ticket.completionEvidence && <p>Completion evidence {ticket.completionEvidence}</p>}
         <ul>{ticket.acceptanceCriteria.map((item, index) => <li key={index}>{item}</li>)}</ul>
         {!!ticket.dependencyKeys.length && <p>Depends on {ticket.dependencyKeys.join(', ')}</p>}
+        {current && data.canTrackTickets && ['TRACKING_DELIVERY', 'VALIDATING'].includes(data.status) &&
+          <TicketProgress key={ticket.revision} ticket={ticket} data={data} identity={identity} />}
       </li>)}</ol>
     </section>}
   </details>;
@@ -206,7 +239,7 @@ function ProductWorkspace({ id, identity }: { id: string; identity: Identity }) 
     </article>)}
     <h2>PRD versions</h2>
     {!data.versions.length && <p className="muted">No draft yet.</p>}
-    {data.versions.map(version => <Prd key={version.id} version={version} data={data} pending={edit.isPending} decide={(decision, reason) =>
+    {data.versions.map(version => <Prd key={version.id} version={version} data={data} identity={identity} pending={edit.isPending} decide={(decision, reason) =>
       edit.mutate({ endpoint: `/versions/${version.id}/decision`, body: { decision, reason, revision: version.revision, digest: version.digest } })} />)}
   </section>;
 }

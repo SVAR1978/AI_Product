@@ -8,6 +8,7 @@ import { ApiError, getDirectory, getSession, sessionKey, signIn, signOut } from 
 import { RequestDetail, Requests } from './requests.js';
 import { ApprovalQueue } from './engineering.js';
 import { ProductDetail, ProductQueue } from './product.js';
+import { Inbox, Knowledge } from './knowledge.js';
 import './styles.css';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -103,6 +104,9 @@ function Workspace({ identity }: { identity: Identity }) {
       cache.removeQueries({ queryKey: ['requests'] });
       cache.removeQueries({ queryKey: ['engineering'] });
       cache.removeQueries({ queryKey: ['product'] });
+      cache.removeQueries({ queryKey: ['knowledge'] });
+      cache.removeQueries({ queryKey: ['inbox'] });
+      cache.removeQueries({ queryKey: ['workflow'] });
       cache.setQueryData(sessionKey, null);
       navigate('/login', { replace: true });
     },
@@ -119,6 +123,8 @@ function Workspace({ identity }: { identity: Identity }) {
           <NavLink to="/" end>Workspace</NavLink>
           <NavLink to="/requests">Requests</NavLink>
           <NavLink to="/product/requests">Product</NavLink>
+          <NavLink to="/knowledge">Knowledge</NavLink>
+          <NavLink to="/inbox">Inbox</NavLink>
           {(identity.role === 'ENGINEER' || identity.role === 'ADMIN') && <NavLink to="/engineering/approvals">Patch approvals</NavLink>}
           {identity.role === 'ADMIN' && <NavLink to="/users">User directory</NavLink>}
         </nav>
@@ -144,6 +150,8 @@ function Workspace({ identity }: { identity: Identity }) {
             <Route path="engineering/approvals" element={<ApprovalQueue identity={identity} />} />
             <Route path="product/requests" element={<ProductQueue identity={identity} />} />
             <Route path="product/requests/:id" element={<ProductDetail identity={identity} />} />
+            <Route path="knowledge" element={<Knowledge identity={identity} />} />
+            <Route path="inbox" element={<Inbox identity={identity} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

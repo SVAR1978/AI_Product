@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { validatePrd, type ProductContext } from '@agent/ai';
 import { claimView, prdContent, type PrdContent } from '@agent/contracts';
 import type { Prisma, PrismaClient } from '@agent/database';
+import { knowledgeForRevision } from '../knowledge/store.js';
 
 type QueryClient = PrismaClient | Prisma.TransactionClient;
 
@@ -56,13 +57,15 @@ export async function recordConflict(tx: Prisma.TransactionClient, documentId: s
   });
 }
 
-async function checkSources(tx: Prisma.TransactionClient, requestId: string, body: PrdContent,
+async function checkSources(tx: Prisma.TransactionClient, requestId: string, revision: number, body: PrdContent,
   active: Awaited<ReturnType<typeof productState>>['active']) {
   const messages = await tx.workMessage.findMany({
     where: { requestId, speaker: 'HUMAN' }, select: { id: true, content: true },
   });
   const sources = new Map(messages.map(message => [message.id, message.content]));
   for (const claim of active) sources.set(claim.id, claim.statement);
+  const knowledge = await knowledgeForRevision(tx, requestId, revision);
+  for (const hit of knowledge.hits) sources.set(hit.chunkId, hit.excerpt);
   return validatePrd(body, active.map(claim => claim.id), sources);
 }
 
@@ -70,7 +73,7 @@ export async function storeDraft(tx: Prisma.TransactionClient, request: { id: st
   const document = await tx.productDocument.findUniqueOrThrow({ where: { requestId: request.id } });
   const state = await productState(tx, document.id);
   if (state.blocked) return { status: 'CONFLICT_DETECTED' } as const;
-  const invalid = await checkSources(tx, request.id, body, state.active);
+  const invalid = await checkSources(tx, request.id, request.revision, body, state.active);
   if (invalid) return { status: 'ESCALATED', code: invalid } as const;
   const latest = await tx.prdVersion.findFirst({
     where: { documentId: document.id }, orderBy: { version: 'desc' }, select: { version: true },

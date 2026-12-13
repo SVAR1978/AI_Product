@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { sendError } from '../http.js';
 import { hasPermission, principal, requirePermission } from '../rbac.js';
 import { workflowRateLimiter } from '../redis.js';
+import { knowledgeForRevision } from '../knowledge/store.js';
 
 const uuid = z.uuid().transform(value => value.toLowerCase());
 const scope = (res: Response) => {
@@ -15,11 +16,12 @@ const scope = (res: Response) => {
 };
 
 function sendOutcome(res: Response, result: { id: string; conversationId: string; revision: number; replay?: boolean }
-  | 'NOT_FOUND' | 'VERSION_CONFLICT' | 'KEY_CONFLICT' | 'INTAKE_LIMIT') {
+  | 'NOT_FOUND' | 'VERSION_CONFLICT' | 'KEY_CONFLICT' | 'INTAKE_LIMIT' | 'REOPEN_REQUIRED') {
   if (result === 'NOT_FOUND') return sendError(res, 404, result, 'This request or conversation is unavailable.');
   if (result === 'VERSION_CONFLICT') return sendError(res, 409, result, 'The conversation changed. Refresh it before replying.');
   if (result === 'KEY_CONFLICT') return sendError(res, 409, result, 'This idempotency key belongs to a different submission.');
   if (result === 'INTAKE_LIMIT') return sendError(res, 409, result, 'This request reached its intake limit.');
+  if (result === 'REOPEN_REQUIRED') return sendError(res, 409, result, 'Reopen the resolved workflow before adding information.');
   const { replay, ...data } = result;
   return res.status(replay ? 200 : 202).json({ data });
 }
@@ -36,16 +38,17 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
   router.get('/requests', ...read, async (req, res) => {
     const query = z.strictObject({ cursor: uuid.optional() }).safeParse(req.query);
     if (!query.success) return sendError(res, 400, 'INVALID_CURSOR', 'Use the cursor returned by the previous page.');
-    const owned = scope(res);
+    const { ownerId, organisationId } = scope(res);
+    const owned = { organisationId, OR: [{ ownerId }, { assigneeId: ownerId }] };
     const previous = query.data.cursor ? await db.workRequest.findFirst({
       where: { ...owned, id: query.data.cursor }, select: { updatedAt: true, id: true },
     }) : null;
     if (query.data.cursor && !previous) return sendError(res, 404, 'NOT_FOUND', 'This cursor is unavailable.');
     const rows = await db.workRequest.findMany({
-      where: { ...owned, ...(previous && { OR: [
+      where: { ...owned, ...(previous && { AND: [{ OR: [
         { updatedAt: { lt: previous.updatedAt } },
         { updatedAt: previous.updatedAt, id: { lt: previous.id } },
-      ] }) },
+      ] }] }) },
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], take: 51,
       select: { title: true, id: true, status: true, revision: true, updatedAt: true },
     });
@@ -91,6 +94,7 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
     const request = await db.workRequest.findFirst({
       where: { id: id.data, organisationId: actor.organisation.id, OR: [
         { ownerId: actor.id },
+        { assigneeId: actor.id },
         ...(hasPermission(actor.role, 'patches:review') ? [{ patches: { some: {} } }] : []),
       ] },
       select: {
@@ -120,12 +124,16 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
     const engineering = await db.workEvent.findMany({
       where: { requestId: request.id, OR: [
         { kind: 'REVIEW' },
-        { kind: 'TOOL', NOT: { payload: { path: ['name'], equals: 'list_related_requests' } } },
+        { kind: 'TOOL', NOT: [
+          { payload: { path: ['name'], equals: 'list_related_requests' } },
+          { payload: { path: ['name'], equals: 'search_knowledge' } },
+        ] },
       ] },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 80,
       select: { id: true, revision: true, kind: true, payload: true },
     });
-    res.json({ data: { ...data, engineering, hasProduct: !!product, isOwner: ownerId === actor.id,
+    const knowledge = await knowledgeForRevision(db, request.id, request.revision);
+    res.json({ data: { ...data, engineering, knowledge: knowledge.hits, hasProduct: !!product, isOwner: ownerId === actor.id,
       canReview: ownerId !== actor.id && hasPermission(actor.role, 'patches:review'),
       lastFailure: typeof code === 'string' ? code : null, failureReason: typeof reason === 'string' ? reason : null } });
   });
@@ -141,11 +149,11 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
       const { content, revision } = body.data;
       const result = await db.$transaction(async tx => {
         const [request] = mode === 'new'
-          ? await tx.$queryRaw<{ id: string; revision: number }[]>`
-            SELECT id, revision FROM "WorkRequest"
+          ? await tx.$queryRaw<{ id: string; revision: number; status: string }[]>`
+            SELECT id, revision, status::text AS status FROM "WorkRequest"
             WHERE id = ${id.data}::uuid AND "ownerId" = ${ownerId}::uuid AND "organisationId" = ${organisationId}::uuid FOR UPDATE`
-          : await tx.$queryRaw<{ id: string; revision: number }[]>`
-            SELECT r.id, r.revision FROM "WorkRequest" r JOIN "Conversation" c ON r.id = c."requestId"
+          : await tx.$queryRaw<{ id: string; revision: number; status: string }[]>`
+            SELECT r.id, r.revision, r.status::text AS status FROM "WorkRequest" r JOIN "Conversation" c ON r.id = c."requestId"
             WHERE c.id = ${id.data}::uuid AND r."ownerId" = ${ownerId}::uuid AND r."organisationId" = ${organisationId}::uuid FOR UPDATE OF r`;
         if (!request) return 'NOT_FOUND' as const;
         const replay = await tx.workMessage.findUnique({
@@ -161,6 +169,7 @@ export function requestRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
           return { id: request.id, conversationId: replay.conversationId, revision: replay.revision, replay: true };
         }
         if (request.revision !== revision) return 'VERSION_CONFLICT' as const;
+        if (request.status === 'RESOLVED') return 'REOPEN_REQUIRED' as const;
         if (request.revision >= 100) return 'INTAKE_LIMIT' as const;
         const conversationId = mode === 'new'
           ? (await tx.conversation.create({ data: { requestId: request.id }, select: { id: true } })).id : id.data;

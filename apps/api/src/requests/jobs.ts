@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { createOrchestrator, createToolGateway, relatedOutputSchema } from '@agent/ai';
-import type { CollectionServices, DecisionContext, ModelProvider, StepOutcome } from '@agent/ai';
+import type { CollectionServices, DecisionContext, EmbeddingProvider, ModelProvider, StepOutcome } from '@agent/ai';
 import type { Prisma, PrismaClient } from '@agent/database';
 import { collectionRule, reproduction } from '@agent/contracts';
 import { hasPermission } from '../rbac.js';
 import { finishTests, getEngineeringContext, proposePatch } from '../engineering/patches.js';
 import { runCandidate } from '../engineering/sandbox.js';
 import { loadProductContext, recordConflict, storeDraft } from '../product/documents.js';
+import { knowledgeForRevision, relatedByMeaning, searchKnowledge } from '../knowledge/store.js';
+import { scheduleWaitingFollowUp } from '../background/follow-ups.js';
 
 const maxAttempts = 3;
 const maxTurnSteps = 12;
@@ -73,7 +75,8 @@ async function loadContext(db: PrismaClient, requestId: string, revision: number
       select: { category: true, rationale: true, confidence: true, evidenceIds: true, nextAction: true, unresolvedSlots: true, canonicalRequestId: true } }),
     db.workMessage.findMany({ where: { requestId, questionSlot: { not: null } }, orderBy: { revision: 'desc' }, take: 30,
       select: { questionSlot: true, content: true } }),
-    db.workEvent.findFirst({ where: { requestId, revision, kind: 'TOOL' }, orderBy: { step: 'desc' } }),
+    db.workEvent.findFirst({ where: { requestId, revision, kind: 'TOOL',
+      NOT: { payload: { path: ['name'], equals: 'search_knowledge' } } }, orderBy: { step: 'desc' } }),
     db.workEvent.findFirst({ where: { requestId, revision, kind: 'GATHER' }, orderBy: { step: 'desc' } }),
   ]);
   const messages = recent.reverse();
@@ -97,7 +100,7 @@ async function loadContext(db: PrismaClient, requestId: string, revision: number
 }
 
 export function createWorker(db: PrismaClient, provider?: ModelProvider, collection?: Omit<CollectionServices, 'runTests'>,
-  options: { product?: boolean } = {}) {
+  options: { product?: boolean; lifecycle?: boolean; embeddings?: EmbeddingProvider } = {}) {
   const run = createOrchestrator(provider);
 
   async function persist(lease: JobLease, outcome: StepOutcome) {
@@ -193,6 +196,7 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
       if (countStep || next !== request.status) await tx.workRequest.update({
         where: { id: request.id }, data: { status: next, steps: { increment: countStep ? 1 : 0 }, summary },
       });
+      if (options.lifecycle && next !== request.status) await scheduleWaitingFollowUp(tx, request, next);
       const [clock] = await tx.$queryRaw<{ availableAt: Date }[]>`
         SELECT clock_timestamp() + ${delay}::int * interval '1 millisecond' AS "availableAt"
       `;
@@ -218,6 +222,7 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
       return persist(lease, { kind: 'failure', code: 'WORKFLOW_BUDGET_EXHAUSTED', retryable: false });
     }
     const context = await loadContext(db, request.id, lease.revision, request.status, request.summary);
+    if (options.lifecycle) context.knowledge = await knowledgeForRevision(db, request.id, lease.revision);
     if (request.status === 'INVESTIGATING' && collection) context.engineering = await getEngineeringContext(db, request.id, lease.revision);
     if (request.status === 'DRAFTING_PRD' && options.product) {
       const document = await db.productDocument.findUnique({ where: { requestId: request.id }, select: { id: true } });
@@ -246,6 +251,11 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
         return checked.requestId === lease.requestId && !!member?.active && hasPermission(member.role, permission);
       }),
       listRelated: async (checked, limit, signal) => {
+        if (options.lifecycle) {
+          const data = await relatedByMeaning(db, checked, limit, options.embeddings);
+          signal.throwIfAborted();
+          return data;
+        }
         const candidates = await db.workRequest.findMany({
           where: { organisationId: checked.organisationId, ownerId: checked.ownerId, id: { not: checked.requestId }, owner: { active: true } },
           orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], take: limit,
@@ -256,6 +266,11 @@ export function createWorker(db: PrismaClient, provider?: ModelProvider, collect
           id: row.id, summary: (row.summary ?? row.title).slice(0, 350), category: row.classifications[0]?.category ?? null,
         })) };
       },
+      searchKnowledge: options.lifecycle ? async (checked, query, signal) => {
+        const result = await searchKnowledge(db, checked.organisationId, query, options.embeddings);
+        signal.throwIfAborted();
+        return result;
+      } : undefined,
       collection: collection && {
         ...collection,
         runTests: signal => {

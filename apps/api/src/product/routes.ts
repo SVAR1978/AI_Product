@@ -8,6 +8,7 @@ import { sendError } from '../http.js';
 import { hasPermission, principal, requirePermission } from '../rbac.js';
 import { workflowRateLimiter } from '../redis.js';
 import { claimSnapshots, productState, recordConflict, ticketRows } from './documents.js';
+import { scheduleWaitingFollowUp } from '../background/follow-ups.js';
 
 const uuid = z.uuid().transform(value => value.toLowerCase());
 const inviteInput = z.strictObject({ email: emailSchema });
@@ -17,7 +18,7 @@ const scope = (actor: Identity): Prisma.ProductDocumentWhereInput => ({
   request: {
     organisationId: actor.organisation.id,
     ...(hasPermission(actor.role, 'product:review') ? {} : {
-      OR: [{ ownerId: actor.id }, { product: { participants: { some: { userId: actor.id } } } }],
+      OR: [{ ownerId: actor.id }, { assigneeId: actor.id }, { product: { participants: { some: { userId: actor.id } } } }],
     }),
   },
 });
@@ -29,7 +30,7 @@ async function lockedDocument(tx: Prisma.TransactionClient, requestId: string, a
   if (!locked) return null;
   return tx.productDocument.findFirst({
     where: { ...scope(actor), requestId },
-    select: { id: true, request: { select: { id: true, ownerId: true, revision: true, status: true, steps: true } } },
+    select: { id: true, request: { select: { id: true, organisationId: true, ownerId: true, revision: true, status: true, steps: true } } },
   });
 }
 
@@ -49,6 +50,7 @@ async function advance(tx: Prisma.TransactionClient, document: Locked, status: W
     await tx.agentJob.create({ data: { requestId: request.id, conversationId: conversation.id, revision } });
   }
   await tx.workEvent.create({ data: { requestId: request.id, revision, step: request.steps, kind, payload: details } });
+  await scheduleWaitingFollowUp(tx, { ...request, revision }, status);
   return revision;
 }
 
@@ -98,7 +100,7 @@ export function productRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
     const document = await db.productDocument.findFirst({
       where: { ...scope(actor), requestId: id.data },
       include: {
-        request: { select: { id: true, title: true, status: true, revision: true, ownerId: true } },
+        request: { select: { id: true, title: true, status: true, revision: true, ownerId: true, assigneeId: true } },
         claims: { orderBy: [{ revision: 'asc' }, { id: 'asc' }] },
         conflicts: { include: { resolution: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
         versions: { orderBy: { version: 'desc' }, include: { decision: true, tickets: { orderBy: { requirementKey: 'asc' } } } },
@@ -120,6 +122,7 @@ export function productRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
       requestId: request.id, title: request.title, status: request.status, revision: request.revision,
       canReview, canContribute: true, canInvite: canReview || request.ownerId === actor.id,
       canReadConversation: request.ownerId === actor.id,
+      canTrackTickets: hasPermission(actor.role, 'tickets:track') && (canReview || [request.ownerId, request.assigneeId].includes(actor.id)),
       claims: claimSnapshots(document.claims), conflicts: document.conflicts, versions: document.versions, evidence,
     });
   });
@@ -165,6 +168,7 @@ export function productRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
         return { claimId: previous.id, revision: previous.revision, replay: true };
       }
       if (document.request.revision !== revision) return 'STALE_PRODUCT_REVISION';
+      if (document.request.status === 'RESOLVED') return 'PRODUCT_NOT_READY';
       const state = await productState(tx, document.id);
       if (state.claims.length >= 40 || revision >= 100) return 'PRODUCT_LIMIT';
       const claim = await tx.productClaim.create({ data: {
@@ -251,6 +255,7 @@ export function productRoutes(db: PrismaClient, redis: Redis, auth: RequestHandl
       if (tickets.length) await tx.engineeringTicket.createMany({ data: tickets });
       const status = approved ? 'TRACKING_DELIVERY' : 'PRODUCT_CHANGES_REQUESTED';
       await tx.workRequest.update({ where: { id: document.request.id }, data: { status } });
+      await scheduleWaitingFollowUp(tx, document.request, status);
       await tx.workEvent.create({ data: {
         requestId: document.request.id, revision, step: document.request.steps,
         kind: 'PRD_DECISION', payload: { versionId: current.id, digest, approved, actorId: actor.id, ticketCount: tickets.length },

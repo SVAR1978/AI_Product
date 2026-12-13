@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import { request } from './api.js';
 import { Investigation } from './engineering.js';
+import { Lifecycle } from './lifecycle.js';
 
 const statuses: Record<WorkStatus, string> = {
   GATHERING_CONTEXT: 'Gathering context',
@@ -19,6 +20,7 @@ const statuses: Record<WorkStatus, string> = {
   CONFLICT_DETECTED: 'Stakeholder conflict needs a decision',
   PRODUCT_CHANGES_REQUESTED: 'PRD changes requested',
   TRACKING_DELIVERY: 'PRD approved and tickets created',
+  RESOLVED: 'Resolved',
   VALIDATING: 'Awaiting validation',
   ESCALATED: 'Needs attention',
 };
@@ -157,7 +159,7 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
               <p>{message.content}</p>
             </li>)}
           </ol>
-          {data.isOwner && <form className="intake-card" onSubmit={reply}>
+          {data.isOwner && data.status !== 'RESOLVED' && <form className="intake-card" onSubmit={reply}>
             <label htmlFor="request-reply">{data.status === 'AWAITING_INFORMATION' ? 'Reply to the assistant' : 'Add information'}</label>
             <textarea id="request-reply" value={content} onChange={event => setContent(event.target.value)} maxLength={3000} required />
             <label className="check"><input type="checkbox" checked={newConversation} onChange={event => setNewConversation(event.target.checked)} /> Start a new conversation</label>
@@ -189,7 +191,12 @@ function RequestConversation({ id, identity }: { id: string; identity: Identity 
           </li>)}</ul>}
         </div>
       </div>
+      {data.knowledge.length > 0 && <section><h2>Knowledge sources</h2><ul className="request-list messages">
+        {data.knowledge.map(hit => <li key={hit.chunkId}><Link to={`/knowledge?source=${hit.versionId}`}>{hit.title} · Version {hit.version}</Link>
+          <p>{hit.excerpt}</p></li>)}
+      </ul></section>}
       <Investigation data={data} identity={identity} />
+      <Lifecycle id={id} identity={identity} />
     </section>
   );
 }

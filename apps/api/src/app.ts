@@ -13,10 +13,13 @@ import { loginRateLimiter } from './redis.js';
 import { requestRoutes } from './requests/routes.js';
 import { engineeringRoutes } from './engineering/routes.js';
 import { productRoutes } from './product/routes.js';
+import { knowledgeRoutes } from './knowledge/routes.js';
+import { lifecycleRoutes } from './lifecycle/routes.js';
+import type { EmbeddingProvider } from '@agent/ai';
 
 export function createApp(
   config: ApiConfig,
-  { db, redis }: { db: PrismaClient; redis: Redis },
+  { db, redis, embeddings }: { db: PrismaClient; redis: Redis; embeddings?: EmbeddingProvider },
   rateLimit = { namespace: 'agent', maxAttempts: 12 },
 ) {
   const app = express();
@@ -33,6 +36,7 @@ export function createApp(
     }
     next();
   });
+  api.use('/knowledge/documents', express.json({ limit: '64kb' }));
   api.use(express.json({ limit: '8kb' }), cookieParser());
 
   api.get('/health/live', (_req, res) => {
@@ -54,6 +58,8 @@ export function createApp(
   api.use(requestRoutes(db, redis, auth.authenticate, rateLimit.namespace));
   api.use(engineeringRoutes(db, auth.authenticate));
   api.use(productRoutes(db, redis, auth.authenticate, rateLimit.namespace));
+  api.use(knowledgeRoutes(db, auth.authenticate, embeddings));
+  api.use(lifecycleRoutes(db, redis, auth.authenticate, rateLimit.namespace));
   api.get('/users', auth.authenticate, requirePermission('users:read'), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const input = z.strictObject({ cursor: z.uuid().optional() }).safeParse(req.query);

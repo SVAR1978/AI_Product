@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { collectionRule, digestSchema, reproduction, testReport } from './engineering.js';
+import { knowledgeResults } from './knowledge.js';
 
 export const workCategorySchema = z.enum([
   'BUG', 'NEW_FEATURE', 'ENHANCEMENT', 'CONFIGURATION_OR_OPERATIONAL_ISSUE', 'DUPLICATE', 'PENDING_INVESTIGATION',
 ]);
 
 export const workStatusSchema = z.enum([
-  'GATHERING_CONTEXT', 'CLASSIFYING', 'AWAITING_INFORMATION', 'INVESTIGATING', 'AWAITING_PATCH_APPROVAL', 'TESTING', 'AWAITING_REVIEW', 'DRAFTING_PRD', 'AWAITING_PRD_APPROVAL', 'CONFLICT_DETECTED', 'PRODUCT_CHANGES_REQUESTED', 'TRACKING_DELIVERY', 'VALIDATING', 'ESCALATED',
+  'GATHERING_CONTEXT', 'CLASSIFYING', 'AWAITING_INFORMATION', 'INVESTIGATING', 'AWAITING_PATCH_APPROVAL', 'TESTING', 'AWAITING_REVIEW', 'DRAFTING_PRD', 'AWAITING_PRD_APPROVAL', 'CONFLICT_DETECTED', 'PRODUCT_CHANGES_REQUESTED', 'TRACKING_DELIVERY', 'RESOLVED', 'VALIDATING', 'ESCALATED',
 ]);
 export type WorkStatus = z.infer<typeof workStatusSchema>;
 
@@ -39,6 +40,7 @@ export const workDetailSchema = workListItemSchema.extend({
   isOwner: z.boolean(),
   canReview: z.boolean(),
   hasProduct: z.boolean(),
+  knowledge: knowledgeResults,
   engineering: z.array(z.object({
     id: z.uuid(), revision: z.number(), kind: z.string(), payload: z.unknown(),
   })),

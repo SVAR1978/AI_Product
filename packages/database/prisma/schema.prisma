@@ -21,6 +21,8 @@ model Organisation {
   name        String
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   memberships Membership[]
+  knowledge   KnowledgeDocument[]
+  maintenance MaintenanceJob[]
 }
 
 model User {
@@ -71,6 +73,7 @@ enum WorkStatus {
   CONFLICT_DETECTED
   PRODUCT_CHANGES_REQUESTED
   TRACKING_DELIVERY
+  RESOLVED
   VALIDATING
   ESCALATED
 }
@@ -104,6 +107,7 @@ model WorkRequest {
   id             String       @id @default(uuid()) @db.Uuid
   organisationId String       @db.Uuid
   ownerId        String       @db.Uuid
+  assigneeId     String?      @db.Uuid
   intakeKey      String       @db.Uuid
   intakeHash     String
   title          String
@@ -123,6 +127,11 @@ model WorkRequest {
   jobs           AgentJob[]
   patches        PatchProposal[]
   product        ProductDocument?
+  feedback       RequestFeedback[]
+  resolutions    ResolutionRecord[]
+  followUps      FollowUp[]
+  searchEntry    RequestSearchEntry?
+  notifications  Notification[]
 
   @@unique([organisationId, ownerId, intakeKey])
   @@index([organisationId, ownerId, updatedAt])
@@ -357,8 +366,198 @@ model EngineeringTicket {
   acceptanceCriteria  String[]
   dependencyKeys      String[]
   priority            String
+  status              TicketStatus @default(TODO)
+  revision            Int          @default(1)
+  blocker             String?
+  completionEvidence  String?
+  updatedAt           DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
   createdAt           DateTime   @default(now()) @db.Timestamptz(3)
   version             PrdVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
 
   @@unique([versionId, requirementKey])
+}
+
+enum TicketStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  DONE
+}
+
+enum KnowledgeKind {
+  POLICY
+  PRODUCT_DOCUMENTATION
+  INCIDENT
+  PRD
+  GENERAL
+  REVIEWED_FEEDBACK
+}
+
+enum IndexStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+model KnowledgeDocument {
+  id             String             @id @default(uuid()) @db.Uuid
+  organisationId String             @db.Uuid
+  key            String
+  organisation   Organisation       @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  versions       KnowledgeVersion[]
+
+  @@unique([organisationId, key])
+}
+
+model KnowledgeVersion {
+  id            String          @id @default(uuid()) @db.Uuid
+  documentId    String          @db.Uuid
+  version       Int
+  digest        String
+  title         String
+  kind          KnowledgeKind
+  content       String
+  sourceUrl     String?
+  sourceFeedbackId String?      @unique @db.Uuid
+  authorId      String          @db.Uuid
+  status        IndexStatus     @default(PENDING)
+  current       Boolean         @default(false)
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+  document      KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunks        KnowledgeChunk[]
+
+  @@unique([documentId, version])
+  @@unique([documentId, digest])
+  @@index([documentId, current])
+}
+
+model KnowledgeChunk {
+  id           String          @id @default(uuid()) @db.Uuid
+  versionId    String          @db.Uuid
+  position     Int
+  offset       Int
+  content      String
+  digest       String
+  embeddingModel String?
+  embedding    Unsupported("vector(1536)")?
+  version      KnowledgeVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, position])
+  @@index([digest, embeddingModel])
+}
+
+model RequestSearchEntry {
+  requestId      String      @id @db.Uuid
+  digest         String
+  embeddingModel String
+  embedding      Unsupported("vector(1536)")
+  request        WorkRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+enum MaintenanceKind {
+  INDEX_KNOWLEDGE
+  SEND_FOLLOW_UP
+}
+
+enum MaintenanceStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+model MaintenanceJob {
+  id             String            @id @default(uuid()) @db.Uuid
+  organisationId String            @db.Uuid
+  subjectId      String            @db.Uuid
+  kind           MaintenanceKind
+  status         MaintenanceStatus @default(QUEUED)
+  availableAt    DateTime          @default(now()) @db.Timestamptz(3)
+  leaseUntil     DateTime?         @db.Timestamptz(3)
+  leaseToken     String?           @db.Uuid
+  attempts       Int               @default(0)
+  lastError      String?
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  notifications  Notification[]
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, subjectId])
+  @@index([status, availableAt])
+  @@index([status, leaseUntil])
+}
+
+enum FollowUpStatus {
+  SCHEDULED
+  SENT
+  CANCELLED
+}
+
+model FollowUp {
+  id             String          @id @default(uuid()) @db.Uuid
+  requestId      String          @db.Uuid
+  revision       Int
+  recipientId    String          @db.Uuid
+  actorId        String?         @db.Uuid
+  key            String
+  reason         String
+  dueAt          DateTime        @db.Timestamptz(3)
+  status         FollowUpStatus  @default(SCHEDULED)
+  request        WorkRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, revision, key])
+}
+
+model Notification {
+  id             String          @id @default(uuid()) @db.Uuid
+  jobId          String          @unique @db.Uuid
+  organisationId String          @db.Uuid
+  recipientId    String          @db.Uuid
+  requestId      String          @db.Uuid
+  message        String
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  readAt         DateTime?       @db.Timestamptz(3)
+  job            MaintenanceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  request        WorkRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, recipientId, createdAt])
+}
+
+enum FeedbackStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model RequestFeedback {
+  id            String         @id @default(uuid()) @db.Uuid
+  requestId     String         @db.Uuid
+  revision      Int
+  authorId      String         @db.Uuid
+  resolutionId  String?        @db.Uuid
+  message       String
+  status        FeedbackStatus @default(PENDING)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  reviewerId    String?        @db.Uuid
+  reviewReason  String?
+  reviewedAt    DateTime?      @db.Timestamptz(3)
+  request       WorkRequest    @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+}
+
+model ResolutionRecord {
+  id              String      @id @default(uuid()) @db.Uuid
+  requestId       String      @db.Uuid
+  revision        Int
+  digest          String
+  kind            String
+  evidence        Json
+  validatedBy     String      @db.Uuid
+  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
+  confirmedBy     String?     @db.Uuid
+  confirmedAt     DateTime?   @db.Timestamptz(3)
+  reason          String?
+  request         WorkRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, revision, digest])
 }

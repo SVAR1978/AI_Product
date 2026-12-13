@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ticketStatus } from './knowledge.js';
 
 export const productKey = z.string().min(2).max(60).regex(/^[a-z][a-z0-9_]*$/);
 export const productSections = z.enum(['functional_requirements', 'non_functional_requirements', 'constraints', 'success_metrics', 'scope', 'other']);
@@ -48,7 +49,7 @@ export const claimView = z.object({
 
 export const productView = z.object({
   requestId: z.uuid(), revision: z.number(), title: z.string(), status: z.string(),
-  canReview: z.boolean(), canContribute: z.boolean(), canInvite: z.boolean(), canReadConversation: z.boolean(),
+  canReview: z.boolean(), canContribute: z.boolean(), canInvite: z.boolean(), canReadConversation: z.boolean(), canTrackTickets: z.boolean(),
   claims: z.array(claimView),
   evidence: z.array(z.object({ id: z.uuid(), content: z.string() })),
   conflicts: z.array(z.object({
@@ -62,6 +63,7 @@ export const productView = z.object({
     tickets: z.array(z.object({
       id: z.uuid(), requirementKey: productKey, title: z.string(), description: z.string(), userStory: z.string(),
       acceptanceCriteria: z.array(z.string()), dependencyKeys: z.array(z.string()), priority: z.string(),
+      status: ticketStatus, revision: z.number().int(), blocker: z.string().nullable(), completionEvidence: z.string().nullable(),
     })),
   })),
 });

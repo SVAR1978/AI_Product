@@ -1,6 +1,6 @@
 import {
   collectionLogs, collectionRecords, collectionSource, dateInput, emptyInput, reproduction, testReport,
-  workCategorySchema, type WorkStatus,
+  knowledgeQuery, knowledgeResults, workCategorySchema, type WorkStatus,
 } from '@agent/contracts';
 import { z } from 'zod';
 import { DeadlineExceeded, withDeadline } from './deadline.js';
@@ -9,7 +9,7 @@ const limitInput = z.strictObject({ limit: z.number().int().min(1).max(5) });
 export const callInput = z.strictObject({ localTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/) });
 export const relatedOutputSchema = z.strictObject({
   candidates: z.array(z.strictObject({
-    id: z.uuid(), summary: z.string().min(1).max(350), category: workCategorySchema.nullable(),
+    id: z.uuid(), summary: z.string().min(1).max(350), category: workCategorySchema.nullable(), score: z.number().optional(),
   })).max(5),
 });
 export type RelatedOutput = z.infer<typeof relatedOutputSchema>;
@@ -35,7 +35,7 @@ export interface CollectionServices {
 }
 
 type Capability = 'requests:read' | 'patches:execute';
-type Entry = { phase: WorkStatus; permission: Capability; mode: 'read_only' | 'isolated_write'; approval: 'none' | 'exact_patch'; timeoutMs: number;
+type Entry = { phase: WorkStatus | readonly WorkStatus[]; permission: Capability; mode: 'read_only' | 'isolated_write'; approval: 'none' | 'exact_patch'; timeoutMs: number;
   prepare(input: unknown): ((scope: Scope, signal: AbortSignal) => Promise<ToolResult>) | undefined };
 
 const denied = (code: string): ToolResult => ({ status: 'denied', code });
@@ -60,13 +60,20 @@ function define<I, O extends Json>(
 export function createToolGateway(services: {
   authorize: (scope: Scope, permission: Capability, approval: Entry['approval']) => Promise<boolean>;
   listRelated: (scope: Scope, limit: number, signal: AbortSignal) => Promise<unknown>;
+  searchKnowledge?: (scope: Scope, input: z.infer<typeof knowledgeQuery>, signal: AbortSignal) => Promise<unknown>;
   collection?: CollectionServices;
 }) {
   const read = { phase: 'INVESTIGATING', permission: 'requests:read', mode: 'read_only', approval: 'none', timeoutMs: 4000 } as const;
   const registry = new Map<string, Entry>([[relatedRequestsTool.name, define(
-    { ...read, phase: 'CLASSIFYING', timeoutMs: 2000 }, limitInput, relatedOutputSchema,
+    { ...read, phase: 'CLASSIFYING', timeoutMs: services.searchKnowledge ? 9000 : 2000 }, limitInput, relatedOutputSchema,
     ({ limit }, scope, signal) => services.listRelated(scope, limit, signal),
   )]]);
+  if (services.searchKnowledge) {
+    const search = services.searchKnowledge;
+    registry.set('search_knowledge', define({
+      ...read, phase: ['GATHERING_CONTEXT', 'CLASSIFYING', 'DRAFTING_PRD', 'INVESTIGATING'], timeoutMs: 8500,
+    }, knowledgeQuery, knowledgeResults, (query, scope, signal) => search(scope, query, signal)));
+  }
   const collection = services.collection;
   if (collection) {
     registry.set('reproduce_collection', define(read, dateInput, reproduction, ({ date }, _, signal) => collection.reproduce(date, signal)));
@@ -83,7 +90,7 @@ export function createToolGateway(services: {
 
   return async (scope: Scope, phase: WorkStatus, name: string, raw: unknown): Promise<ToolResult> => {
     const entry = registry.get(name);
-    if (!entry || entry.phase !== phase) return denied('TOOL_UNAVAILABLE');
+    if (!entry || !(typeof entry.phase === 'string' ? entry.phase === phase : entry.phase.includes(phase))) return denied('TOOL_UNAVAILABLE');
     const execute = entry.prepare(raw);
     if (!execute) return denied('TOOL_INPUT_INVALID');
     try {

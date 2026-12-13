@@ -1,4 +1,4 @@
-import { classificationSchema, collectionRule, dateInput, emptyInput, prdContent, productSections } from '@agent/contracts';
+import { classificationSchema, collectionRule, dateInput, emptyInput, knowledgeQuery, prdContent, productSections } from '@agent/contracts';
 import { z } from 'zod';
 import { callInput } from './tools.js';
 
@@ -29,7 +29,7 @@ export const decisionEnvelope = z.strictObject({
     }),
     z.strictObject({
       type: z.literal('call_tool'), name: z.string().min(1).max(60),
-      input: z.union([z.strictObject({ limit: z.number().int().min(1).max(5) }), dateInput, callInput, emptyInput]),
+      input: z.union([z.strictObject({ limit: z.number().int().min(1).max(5) }), dateInput, callInput, knowledgeQuery, emptyInput]),
     }),
     z.strictObject({ type: z.literal('draft_product_prd'), content: prdContent }),
     z.strictObject({ type: z.literal('flag_product_conflict'), leftId: z.uuid(), rightId: z.uuid(),
